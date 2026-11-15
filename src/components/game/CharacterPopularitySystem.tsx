@@ -1,10 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GameState, Project, TalentPerson, ScriptCharacter } from '@/types/game';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Star, TrendingUp, Users, Award, Crown } from 'lucide-react';
 import { calculateActingPerformanceScore } from '@/utils/actingPerformance';
+import { stableInt } from '@/utils/stableRandom';
+import { formatMoneyCompact } from '@/utils/money';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Separator } from '@/components/ui/separator';
 
 interface CharacterPopularityProps {
   gameState: GameState;
@@ -70,7 +74,9 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
 }) => {
   const [characterPopularities, setCharacterPopularities] = useState<CharacterPopularity[]>([]);
   const [talentExpertise, setTalentExpertise] = useState<TalentCharacterExpertise[]>([]);
-  const [selectedCharacter, setSelectedCharacter] = useState<CharacterPopularity | null>(null);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
+  const selectedCharacter = characterPopularities.find((character) => character.characterId === selectedCharacterId) || null;
+  const processedPerformances = useRef(new Set<string>());
 
   // Calculate character performance when a film is released
   const calculateCharacterPerformance = (
@@ -96,8 +102,8 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
       releaseYear: project.releaseYear || gameState.currentYear,
       releaseWeek: project.releaseWeek || gameState.currentWeek,
       boxOfficeImpact: calculateBoxOfficeImpact(performanceScore, screenTime, project),
-      criticalReception: Math.min(100, performanceScore + (Math.random() * 20 - 10)),
-      audienceReception: Math.min(100, performanceScore + (Math.random() * 15 - 7.5)),
+      criticalReception: Math.max(0, Math.min(100, performanceScore + stableInt(`${project.id}|${character.id}|${talent.id}|critics`, -10, 10))),
+      audienceReception: Math.max(0, Math.min(100, performanceScore + stableInt(`${project.id}|${character.id}|${talent.id}|audience`, -8, 8))),
       awardsNominated: 0, // Will be updated by awards system
       awardsWon: 0,
       culturalMoments: generateCulturalMoments(character, performanceScore)
@@ -227,14 +233,15 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
     return Math.min(100, avgRecentScore + (recentPerformances.length * 10));
   };
 
+  const calculateCharacterPerformanceRef = useRef(calculateCharacterPerformance);
+  calculateCharacterPerformanceRef.current = calculateCharacterPerformance;
+  const updateCharacterPopularityRef = useRef(updateCharacterPopularity);
+  updateCharacterPopularityRef.current = updateCharacterPopularity;
+
   // Process completed projects to generate character performances
   useEffect(() => {
-    const completedProjects = gameState.projects.filter(p => 
-      p.status === 'released' && 
-      p.script?.characters?.length > 0 &&
-      !characterPopularities.some(cp => 
-        cp.performances.some(perf => perf.projectId === p.id)
-      )
+    const completedProjects = gameState.projects.filter((project) =>
+      project.status === 'released' && project.script?.characters?.length
     );
 
     completedProjects.forEach(project => {
@@ -242,14 +249,23 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
         if (character.assignedTalentId) {
           const talent = gameState.talent.find(t => t.id === character.assignedTalentId);
           if (talent) {
-            const performance = calculateCharacterPerformance(character, talent, project);
-            updateCharacterPopularity(performance);
+            const performanceKey = `${project.id}:${character.id}:${talent.id}`;
+            if (processedPerformances.current.has(performanceKey)) return;
+
+            const performance = calculateCharacterPerformanceRef.current(character, talent, project);
+            updateCharacterPopularityRef.current(performance);
             updateTalentExpertise(performance);
+            processedPerformances.current.add(performanceKey);
           }
         }
       });
     });
-  }, [gameState.projects]);
+  }, [
+    gameState.projects,
+    gameState.talent,
+    gameState.currentYear,
+    gameState.currentWeek,
+  ]);
 
   const updateTalentExpertise = (performance: CharacterPerformance) => {
     setTalentExpertise(prev => {
@@ -290,15 +306,15 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
     });
   };
 
-  const getTopCharacters = () => characterPopularities
+  const getTopCharacters = () => [...characterPopularities]
     .sort((a, b) => b.totalPopularity - a.totalPopularity)
     .slice(0, 10);
 
-  const getTrendingCharacters = () => characterPopularities
+  const getTrendingCharacters = () => [...characterPopularities]
     .sort((a, b) => b.trendingScore - a.trendingScore)
     .slice(0, 5);
 
-  const getSpinoffCandidates = () => characterPopularities
+  const getSpinoffCandidates = () => [...characterPopularities]
     .filter(c => c.spinoffPotential > 60)
     .sort((a, b) => b.spinoffPotential - a.spinoffPotential)
     .slice(0, 8);
@@ -350,10 +366,11 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
         <CardContent>
           <div className="space-y-3">
             {getTopCharacters().map((character, index) => (
-              <div 
+              <button
+                type="button"
                 key={character.characterId}
-                className="flex items-center justify-between p-3 border rounded cursor-pointer hover:bg-muted/50"
-                onClick={() => setSelectedCharacter(character)}
+                className="flex w-full items-center justify-between rounded border p-3 text-left transition-colors hover:bg-muted/50"
+                onClick={() => setSelectedCharacterId(character.characterId)}
               >
                 <div className="flex items-center gap-3">
                   <div className="text-2xl font-bold text-muted-foreground">#{index + 1}</div>
@@ -372,8 +389,13 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
                     {character.totalPopularity} popularity
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
+            {characterPopularities.length === 0 && (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                Character profiles will appear after a released project features a cast character.
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -390,7 +412,12 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
           <CardContent>
             <div className="space-y-3">
               {getTrendingCharacters().map(character => (
-                <div key={character.characterId} className="flex items-center justify-between p-2 border rounded">
+                <button
+                  type="button"
+                  key={character.characterId}
+                  className="flex w-full items-center justify-between rounded border p-2 text-left transition-colors hover:bg-muted/50"
+                  onClick={() => setSelectedCharacterId(character.characterId)}
+                >
                   <div>
                     <p className="font-medium">{character.characterName}</p>
                     <p className="text-sm text-muted-foreground">
@@ -401,7 +428,7 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
                     <Progress value={character.trendingScore} className="w-20" />
                     <span className="text-sm font-medium">{character.trendingScore}%</span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </CardContent>
@@ -420,7 +447,12 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {getSpinoffCandidates().map(character => (
-                <div key={character.characterId} className="p-3 border rounded">
+                <button
+                  type="button"
+                  key={character.characterId}
+                  className="rounded border p-3 text-left transition-colors hover:bg-muted/50"
+                  onClick={() => setSelectedCharacterId(character.characterId)}
+                >
                   <div className="flex items-center justify-between mb-2">
                     <p className="font-medium">{character.characterName}</p>
                     <Badge variant="outline">{character.spinoffPotential}% potential</Badge>
@@ -430,46 +462,150 @@ export const CharacterPopularitySystem: React.FC<CharacterPopularityProps> = ({
                     <p>Cultural Impact: {character.culturalImpact}%</p>
                     <p>Fan Base: {character.fanbaseSize.toLocaleString()}</p>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Character Detail Modal would go here */}
-      {selectedCharacter && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{selectedCharacter.characterName} - Character Profile</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <h4 className="font-semibold mb-2">Performance History</h4>
+      <Dialog
+        open={!!selectedCharacter}
+        onOpenChange={(open) => {
+          if (!open) setSelectedCharacterId(null);
+        }}
+      >
+        {selectedCharacter && (
+          <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex flex-wrap items-center gap-2">
+                {selectedCharacter.characterName}
+                <Badge variant={selectedCharacter.iconicStatus === 'legendary' ? 'default' : 'outline'}>
+                  {selectedCharacter.iconicStatus}
+                </Badge>
+              </DialogTitle>
+              <DialogDescription>
+                Character profile
+                {selectedCharacter.franchiseId
+                  ? ` • ${gameState.franchises.find((franchise) => franchise.id === selectedCharacter.franchiseId)?.title || 'Franchise'}`
+                  : ''}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-md border p-3">
+                  <div className="text-xs text-muted-foreground">Popularity</div>
+                  <div className="text-lg font-semibold">{selectedCharacter.totalPopularity}</div>
+                  <Progress value={Math.min(100, selectedCharacter.totalPopularity / 10)} aria-label="Character popularity" />
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-xs text-muted-foreground">Peak performance</div>
+                  <div className="text-lg font-semibold">{Math.round(selectedCharacter.peakPopularity)}/100</div>
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-xs text-muted-foreground">Trending</div>
+                  <div className="text-lg font-semibold">{Math.round(selectedCharacter.trendingScore)}/100</div>
+                  <Progress value={selectedCharacter.trendingScore} aria-label="Trending score" />
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-xs text-muted-foreground">Spinoff potential</div>
+                  <div className="text-lg font-semibold">{Math.round(selectedCharacter.spinoffPotential)}%</div>
+                  <Progress value={selectedCharacter.spinoffPotential} aria-label="Spinoff potential" />
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-xs text-muted-foreground">Fanbase</div>
+                  <div className="text-lg font-semibold">{selectedCharacter.fanbaseSize.toLocaleString()}</div>
+                </div>
+                <div className="rounded-md border p-3">
+                  <div className="text-xs text-muted-foreground">Estimated market value</div>
+                  <div className="text-lg font-semibold">{formatMoneyCompact(selectedCharacter.marketValue)}</div>
+                </div>
+              </div>
+
+              <Separator />
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold">Performance history</h3>
                 <div className="space-y-2">
-                  {selectedCharacter.performances.map(perf => (
-                    <div key={`${perf.projectId}-${perf.characterId}`} className="p-2 border rounded">
-                      <p className="font-medium">{perf.projectTitle} ({perf.releaseYear})</p>
-                      <p className="text-sm">Portrayed by: {perf.talentName}</p>
-                      <p className="text-sm">Performance: {perf.performanceScore}/100</p>
-                      <p className="text-sm">Screen Time: {perf.screenTimeMinutes} minutes</p>
+                  {[...selectedCharacter.performances]
+                    .sort((a, b) => b.releaseYear - a.releaseYear || b.releaseWeek - a.releaseWeek)
+                    .map((performance) => (
+                      <div key={`${performance.projectId}-${performance.characterId}`} className="rounded-md border p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="font-medium">{performance.projectTitle}</div>
+                            <div className="text-sm text-muted-foreground">
+                              {performance.releaseYear} • Week {performance.releaseWeek} • Portrayed by {performance.talentName}
+                            </div>
+                          </div>
+                          <Badge variant="secondary">{Math.round(performance.performanceScore)}/100 performance</Badge>
+                        </div>
+                        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                          <div>Screen time: {performance.screenTimeMinutes} min</div>
+                          <div>Critics: {Math.round(performance.criticalReception)}/100</div>
+                          <div>Audience: {Math.round(performance.audienceReception)}/100</div>
+                          <div>Box-office impact: {formatMoneyCompact(performance.boxOfficeImpact)}</div>
+                          <div>Award nominations: {performance.awardsNominated}</div>
+                          <div>Awards won: {performance.awardsWon}</div>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </section>
+
+              {talentExpertise.some((expertise) => expertise.characterId === selectedCharacter.characterId) && (
+                <>
+                  <Separator />
+                  <section className="space-y-3">
+                    <h3 className="text-sm font-semibold">Portrayal history</h3>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {talentExpertise
+                        .filter((expertise) => expertise.characterId === selectedCharacter.characterId)
+                        .map((expertise) => (
+                          <div key={expertise.talentId} className="rounded-md border p-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium">{expertise.performanceHistory.at(-1)?.talentName}</span>
+                              <Badge variant="outline">{Math.round(expertise.expertiseLevel)}/100 familiarity</Badge>
+                            </div>
+                            <div className="mt-2 text-sm text-muted-foreground">
+                              {expertise.performanceHistory.length} performance{expertise.performanceHistory.length === 1 ? '' : 's'}
+                              {' • '}Typecasting risk {Math.round(expertise.typeCastingRisk)}%
+                            </div>
+                          </div>
+                        ))}
                     </div>
-                  ))}
+                  </section>
+                </>
+              )}
+
+              <Separator />
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Cultural impact</h3>
+                  <Badge variant="outline">{Math.round(selectedCharacter.culturalImpact)}/100</Badge>
                 </div>
-              </div>
-              <div>
-                <h4 className="font-semibold mb-2">Cultural Impact</h4>
                 <div className="space-y-2">
-                  {selectedCharacter.performances.flatMap(p => p.culturalMoments).map((moment, index) => (
-                    <p key={index} className="text-sm p-2 bg-muted rounded">"{moment}"</p>
-                  ))}
+                  {selectedCharacter.performances
+                    .flatMap((performance) => performance.culturalMoments.map((moment) => ({
+                      key: `${performance.projectId}:${moment}`,
+                      moment,
+                      title: performance.projectTitle,
+                    })))
+                    .map(({ key, moment, title }) => (
+                      <div key={key} className="rounded-md bg-muted p-3 text-sm">
+                        <p>“{moment}”</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{title}</p>
+                      </div>
+                    ))}
+                  {selectedCharacter.performances.every((performance) => performance.culturalMoments.length === 0) && (
+                    <p className="text-sm text-muted-foreground">No notable moments recorded yet.</p>
+                  )}
                 </div>
-              </div>
+              </section>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 };

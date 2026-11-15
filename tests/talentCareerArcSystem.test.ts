@@ -178,4 +178,22 @@ describe('TalentCareerArcSystem', () => {
     const hits = (t1?.careerEvolution || []).filter((e) => e.type === 'breakthrough' && e.sourceProjectId === 'p1');
     expect(hits.length).toBe(1);
   });
+
+  it('uses the high-value soft cap instead of clipping successful stars at $35M', () => {
+    const state = makeBaseState({
+      talent: [
+        {
+          ...makeBaseState().talent[0],
+          marketValue: 400_000_000,
+        },
+        makeBaseState().talent[1],
+      ],
+    });
+
+    const result = advanceWeek(state, createRng(1), [TalentFilmographySystem, TalentCareerArcSystem]);
+    const risingStar = result.nextState.talent.find((talent) => talent.id === 't1');
+
+    expect(risingStar?.marketValue).toBeGreaterThan(35_000_000);
+    expect(risingStar?.marketValue).toBeLessThan(400_000_000);
+  });
 });

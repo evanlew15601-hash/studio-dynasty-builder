@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Project, TalentPerson, ScriptCharacter, type Gender, type Race } from '@/types/game';
-import { getTalentRoleFitScore, talentMatchesRole, talentMatchesRoleExceptAge } from '@/utils/castingEligibility';
+import { talentMatchesRole, talentMatchesRoleExceptAge } from '@/utils/castingEligibility';
 import { Users, User, Crown, Star, CheckCircle } from 'lucide-react';
 import { importRolesForScript } from '@/utils/roleImport';
 import { useGameStore } from '@/game/store';
 import { describeTalentInterest, recordStudioNegotiationOutcome } from '@/utils/talentNegotiation';
-import { filterTalentByPrice } from '@/utils/castingFilters';
+import { filterTalentByPrice, sortTalentCandidatesForRole } from '@/utils/castingFilters';
 import { TalentNegotiationDialog } from './TalentNegotiationDialog';
 
 interface RoleBasedCastingProps {
@@ -29,6 +29,7 @@ export const RoleBasedCasting: React.FC<RoleBasedCastingProps> = ({
   const [requirementDraft, setRequirementDraft] = React.useState<{ minAge: string; maxAge: string; gender: Gender | ''; race: Race | ''; nationality: string }>({ minAge: '', maxAge: '', gender: '', race: '', nationality: '' });
   const [overrideRoleIds, setOverrideRoleIds] = React.useState<Set<string>>(() => new Set());
   const [maxTalentPrice, setMaxTalentPrice] = React.useState<number | null>(null);
+  const [candidateSortBy, setCandidateSortBy] = React.useState<'fit' | 'price'>('fit');
 
   // Import roles when project changes or script updates (auto-add mandatory TV roles)
   React.useEffect(() => {
@@ -109,22 +110,23 @@ export const RoleBasedCasting: React.FC<RoleBasedCastingProps> = ({
     });
 
     const withinBudget = filterTalentByPrice(availableOfType, maxTalentPrice);
+    const sortCandidates = (candidates: TalentPerson[]) => sortTalentCandidatesForRole(candidates, role, candidateSortBy);
 
     if (overrideRoleIds.has(role.id)) {
       return {
-        candidates: [...withinBudget].sort((a, b) => getTalentRoleFitScore(b, role) - getTalentRoleFitScore(a, role)),
+        candidates: sortCandidates(withinBudget),
         mode: 'override' as const,
         strictCount: withinBudget.filter(talent => talentMatchesRole(talent, role)).length,
       };
     }
 
     const strict = withinBudget.filter(talent => talentMatchesRole(talent, role));
-    if (strict.length > 0) return { candidates: strict, mode: 'strict' as const, strictCount: strict.length };
+    if (strict.length > 0) return { candidates: sortCandidates(strict), mode: 'strict' as const, strictCount: strict.length };
 
     const ageOnlyIssue = !!role.ageRange && withinBudget.some(talent => talentMatchesRoleExceptAge(talent, role));
     if (ageOnlyIssue) {
       const flexibleAge = withinBudget.filter(talent => talentMatchesRole(talent, role, { ageFlexYears: 5 }));
-      if (flexibleAge.length > 0) return { candidates: flexibleAge, mode: 'age-flex' as const, strictCount: 0 };
+      if (flexibleAge.length > 0) return { candidates: sortCandidates(flexibleAge), mode: 'age-flex' as const, strictCount: 0 };
     }
 
     return { candidates: [] as TalentPerson[], mode: 'empty' as const, strictCount: 0 };
@@ -462,7 +464,7 @@ export const RoleBasedCasting: React.FC<RoleBasedCastingProps> = ({
               Import Predefined Roles
             </Button>
             <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-2">
-              <label className="text-sm font-medium" htmlFor="max-talent-price">Max Price</label>
+              <label className="text-sm font-medium" htmlFor="max-talent-price">Max market value</label>
               <input
                 id="max-talent-price"
                 type="number"
@@ -475,6 +477,18 @@ export const RoleBasedCasting: React.FC<RoleBasedCastingProps> = ({
               />
               <span className="text-xs text-muted-foreground">(currency)</span>
             </div>
+            <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">
+              <span className="font-medium">Sort candidates</span>
+              <select
+                aria-label="Sort candidates"
+                value={candidateSortBy}
+                onChange={(event) => setCandidateSortBy(event.target.value as 'fit' | 'price')}
+                className="rounded border bg-background px-2 py-1"
+              >
+                <option value="fit">Best fit</option>
+                <option value="price">Lowest value</option>
+              </select>
+            </label>
             <Button 
               onClick={() => {
                 const newRole: ScriptCharacter = {

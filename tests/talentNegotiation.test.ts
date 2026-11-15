@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Project, Studio, TalentPerson } from '@/types/game';
-import { evaluateTalentOffer, negotiateTalentContract, recordStudioNegotiationOutcome } from '@/utils/talentNegotiation';
+import { computeTalentAskWeeklyPay, evaluateTalentOffer, negotiateTalentContract, recordStudioNegotiationOutcome } from '@/utils/talentNegotiation';
 
 function makeStudio(): Studio {
   return {
@@ -110,6 +110,37 @@ describe('talentNegotiation studio interest memory', () => {
 });
 
 describe('talentNegotiation offer evaluation', () => {
+  it('raises weekly pay modestly with fame and role prominence', () => {
+    const studio = { ...makeStudio(), reputation: 90 };
+    const project = { ...makeProject(), script: { ...(makeProject().script as any), quality: 90 } };
+    const talent = makeTalent({ reputation: 70, marketValue: 12_000_000, genres: ['drama'], fame: 40 });
+    const lowProfileAsk = computeTalentAskWeeklyPay({
+      talent,
+      studio,
+      project,
+      requiredType: 'actor',
+      importance: 'supporting',
+    }).askWeeklyPay;
+    const famousAsk = computeTalentAskWeeklyPay({
+      talent: { ...talent, fame: 100 },
+      studio,
+      project,
+      requiredType: 'actor',
+      importance: 'supporting',
+    }).askWeeklyPay;
+    const leadAsk = computeTalentAskWeeklyPay({
+      talent,
+      studio,
+      project,
+      requiredType: 'actor',
+      importance: 'lead',
+    }).askWeeklyPay;
+
+    expect(famousAsk).toBeGreaterThan(lowProfileAsk);
+    expect(famousAsk).toBeLessThan(lowProfileAsk * 1.1);
+    expect(leadAsk).toBeGreaterThan(lowProfileAsk);
+  });
+
   it('counters when the offer is close to the ask and interest is decent', () => {
     const studio = { ...makeStudio(), reputation: 90 };
     const project = { ...makeProject(), script: { ...(makeProject().script as any), quality: 90 } };

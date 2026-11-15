@@ -9,7 +9,35 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { ReleaseDetailsDialog } from './ReleaseDetailsDialog';
+import {
+  ACTING_SKILL_LABELS,
+  DIRECTING_SKILL_LABELS,
+  getActingSkillAverage,
+  getActingSkills,
+  getDirectingSkillAverage,
+  getDirectingSkills,
+} from '@/utils/talentSkills';
+
+interface SkillRating {
+  label: string;
+  value: number;
+}
+
+const SkillRatings: React.FC<{ skills: SkillRating[] }> = ({ skills }) => (
+  <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+    {skills.map(({ label, value }) => (
+      <div key={label} className="space-y-1">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span>{label}</span>
+          <span className="font-semibold tabular-nums">{Math.round(value)}</span>
+        </div>
+        <Progress value={Math.max(0, Math.min(100, value))} aria-label={`${label}: ${Math.round(value)}`} />
+      </div>
+    ))}
+  </div>
+);
 
 function findReleaseById(gameState: GameState, projectId: string): Project | null {
   const player = (gameState.projects || []).find((p) => p.id === projectId);
@@ -48,6 +76,27 @@ export const TalentProfileDialog: React.FC = () => {
       })
       .slice(0, 12);
   }, [gameState, talent]);
+
+  const skillProfile = useMemo(() => {
+    if (!talent) return null;
+    if (talent.type === 'actor') {
+      const skills = getActingSkills(talent);
+      return {
+        title: 'Acting skills',
+        average: getActingSkillAverage(talent),
+        skills: ACTING_SKILL_LABELS.map(({ key, label }) => ({ label, value: skills[key] })),
+      };
+    }
+    if (talent.type === 'director') {
+      const skills = getDirectingSkills(talent);
+      return {
+        title: 'Directing skills',
+        average: getDirectingSkillAverage(talent),
+        skills: DIRECTING_SKILL_LABELS.map(({ key, label }) => ({ label, value: skills[key] })),
+      };
+    }
+    return null;
+  }, [talent]);
 
   return (
     <Dialog
@@ -90,6 +139,19 @@ export const TalentProfileDialog: React.FC = () => {
                     <p className="text-sm text-muted-foreground">{talent.biography}</p>
                   )}
                 </div>
+              )}
+
+              {skillProfile && (
+                <>
+                  <Separator />
+                  <section aria-label={skillProfile.title} className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-sm font-semibold">{skillProfile.title}</h3>
+                      <Badge variant="secondary">Overall {Math.round(skillProfile.average)}/100</Badge>
+                    </div>
+                    <SkillRatings skills={skillProfile.skills} />
+                  </section>
+                </>
               )}
 
               {((talent.narratives || []).length > 0 || (talent.movementTags || []).length > 0) && (

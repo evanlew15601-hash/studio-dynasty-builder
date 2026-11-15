@@ -15,6 +15,19 @@ export function filterTalentByPrice(talent: TalentPerson[], maxPrice?: number | 
   return talent.filter((person) => (person.marketValue ?? 0) <= maxPrice);
 }
 
+export function sortTalentCandidatesForRole(
+  talent: TalentPerson[],
+  role: ScriptCharacter,
+  sortBy: 'fit' | 'price'
+): TalentPerson[] {
+  return [...talent].sort((a, b) => {
+    if (sortBy === 'price' && (a.marketValue ?? 0) !== (b.marketValue ?? 0)) {
+      return (a.marketValue ?? 0) - (b.marketValue ?? 0);
+    }
+    return getTalentRoleFitScore(b, role) - getTalentRoleFitScore(a, role);
+  });
+}
+
 export function filterAndSortTalentForRole(
   talent: TalentPerson[],
   role: ScriptCharacter,

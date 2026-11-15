@@ -2,13 +2,68 @@ import { describe, expect, it } from 'vitest';
 import type { ModBundle } from '@/types/modding';
 import { getProviderProfile } from '@/data/ProviderDealsDatabase';
 import { RoleDatabase } from '@/data/RoleDatabase';
-import type { Franchise, GameState } from '@/types/game';
+import type { Franchise, GameState, TalentPerson } from '@/types/game';
+import { applyPatchesByKey, getPatchesForEntity } from '@/utils/modding';
 
 function makeEmptyMods(): ModBundle {
   return { version: 1, mods: [], patches: [] };
 }
 
 describe('mod patch overlay (Option A)', () => {
+  it('inserts custom talent and franchise profiles with optional tags left empty', () => {
+    const mods: ModBundle = {
+      version: 1,
+      mods: [{ id: 'profiles', name: 'Profiles', version: '1.0.0', enabled: true, priority: 0 }],
+      patches: [
+        {
+          id: 'talent:custom',
+          modId: 'profiles',
+          entityType: 'talent',
+          op: 'insert',
+          target: 'custom:talent:1',
+          payload: {
+            id: 'custom:talent:1',
+            name: 'New Talent',
+            type: 'actor',
+            age: 30,
+            experience: 0,
+            reputation: 50,
+            marketValue: 2_000_000,
+            contractStatus: 'available',
+            genres: [],
+            availability: { start: new Date('1970-01-01'), end: new Date('9999-12-31') },
+          },
+        },
+        {
+          id: 'franchise:custom',
+          modId: 'profiles',
+          entityType: 'franchise',
+          op: 'insert',
+          target: 'custom:franchise:1',
+          payload: {
+            id: 'custom:franchise:1',
+            title: 'New Franchise',
+            originDate: '2024-01-01',
+            creatorStudioId: 'custom',
+            genre: [],
+            tone: 'serious',
+            entries: [],
+            status: 'active',
+            franchiseTags: [],
+            culturalWeight: 50,
+            cost: 0,
+          },
+        },
+      ],
+    };
+
+    const talent = applyPatchesByKey([], getPatchesForEntity(mods, 'talent'), (person: TalentPerson) => person.id);
+    const franchises = applyPatchesByKey([], getPatchesForEntity(mods, 'franchise'), (item: Franchise) => item.id);
+
+    expect(talent[0]?.genres).toEqual([]);
+    expect(franchises[0]?.franchiseTags).toEqual([]);
+  });
+
   it('overrides a streaming provider field without replacing the default provider list', () => {
     const mods: ModBundle = {
       version: 1,

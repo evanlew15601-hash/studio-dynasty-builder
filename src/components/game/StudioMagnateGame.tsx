@@ -147,6 +147,7 @@ import { useGameStore } from '@/game/store';
 import { getActiveSaveSlotId, saveGameAsync, setAutoLoadTarget } from '@/utils/saveLoad';
 import { syncAndPersistIndustryDatabase } from '@/utils/industryDatabase';
 import { applyPatchesByKey, getPatchesForEntity } from '@/utils/modding';
+import { reviveIsoDates } from '@/utils/reviveIsoDates';
 import { getModBundle } from '@/utils/moddingStore';
 import { fetchOnlineLeagueTurnSnapshot, upsertOnlineLeagueTurnSnapshot } from '@/integrations/supabase/onlineLeagueTurnState';
 import {
@@ -442,11 +443,11 @@ export const StudioMagnateGame: React.FC<StudioMagnateGameProps> = ({
 
       const worldStartYear = isOnlineMode ? ONLINE_LEAGUE_START_YEAR : new Date().getUTCFullYear();
 
-      const generatedTalent = applyPatchesByKey(
+      const generatedTalent = reviveIsoDates(applyPatchesByKey(
         generateInitialTalentPool({ currentYear: worldStartYear }),
         getPatchesForEntity(mods, 'talent'),
         (t) => t.id
-      );
+      ));
 
       let competitorStudios: Studio[] = [];
 

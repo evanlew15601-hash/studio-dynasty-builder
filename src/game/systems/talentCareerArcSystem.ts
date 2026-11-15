@@ -3,6 +3,8 @@ import { pushWorldHistory } from '@/utils/worldHistory';
 import { isDirectorRole } from '@/utils/scriptRoles';
 import type { TickSystem } from '../core/types';
 
+const MAX_MARKET_VALUE = 500_000_000;
+
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
@@ -85,7 +87,6 @@ function pushTalentEvent(params: {
   const rep = clamp(talent.reputation ?? 50, 0, 100);
   const mv = talent.marketValue ?? 0;
 
-const MAX_MARKET_VALUE = 35_000_000;
   const adjustment = event.impactOnMarketValue || 0;
 
   // Market correction: soft cap growth above 150M, decay if stagnant

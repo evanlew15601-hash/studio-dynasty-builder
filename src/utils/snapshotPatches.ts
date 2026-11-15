@@ -19,11 +19,11 @@ export function patchLoadedSnapshot(
 
   const mods = getModBundle();
 
-  const patchedTalent = applyPatchesByKey(
+  const patchedTalent = reviveIsoDates(applyPatchesByKey(
     snapshot.gameState.talent || [],
     getPatchesForEntity(mods, 'talent'),
     (t) => t.id
-  );
+  ));
 
   const patchedGameStateRaw = ensureCompetitorStudiosLore(
     ensureTalentLore(

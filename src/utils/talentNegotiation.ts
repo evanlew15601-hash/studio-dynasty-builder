@@ -131,7 +131,7 @@ export function computeTalentAskWeeklyPay(params: {
   requiredType: TalentRequiredType;
   importance?: string;
 }): { interestScore: number; askWeeklyPay: number } {
-  const { talent } = params;
+  const { talent, requiredType, importance } = params;
 
   const interestScore = computeTalentInterestScore(params);
 
@@ -145,10 +145,21 @@ export function computeTalentAskWeeklyPay(params: {
   else if (interestScore >= 25) multiplier = 1.4;
   else multiplier = 2.0;
 
-  // Star premium.
-  multiplier += Math.max(0, (talent.reputation ?? 50) - 60) * 0.004;
+  const reputationPremium = Math.max(0, clamp(talent.reputation ?? 50, 0, 100) - 60) * 0.004;
+  const famePremium = Math.max(0, clamp(talent.fame ?? 0, 0, 100) - 50) * 0.0015;
+  multiplier += Math.min(0.25, reputationPremium + famePremium);
 
-  const askWeeklyPay = Math.max(0, Math.round(baseWeekly * multiplier));
+  const roleMultiplier = requiredType === 'director'
+    ? 1.1
+    : importance === 'lead'
+      ? 1.2
+      : importance === 'supporting'
+        ? 0.85
+        : importance === 'minor'
+          ? 0.65
+          : 1;
+
+  const askWeeklyPay = Math.max(0, Math.round(baseWeekly * multiplier * roleMultiplier));
   return { interestScore, askWeeklyPay };
 }
 

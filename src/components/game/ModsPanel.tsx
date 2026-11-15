@@ -863,6 +863,44 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     updateFranchise(id, { genre: splitCsv(value) as any });
   };
 
+  const addTalentProfile = () => {
+    const id = `custom:talent:${Date.now()}`;
+    setTalentEdits((prev) => ({
+      ...prev,
+      [id]: {
+        id,
+        name: 'New Talent',
+        type: 'actor',
+        age: 30,
+        experience: 0,
+        reputation: 50,
+        marketValue: 2_000_000,
+        contractStatus: 'available',
+        genres: [],
+      },
+    }));
+    setTalentSearch('');
+  };
+
+  const addFranchiseProfile = () => {
+    const id = `custom:franchise:${Date.now()}`;
+    const franchise: Franchise = {
+      id,
+      title: 'New Franchise',
+      originDate: new Date().toISOString().slice(0, 10),
+      creatorStudioId: 'world',
+      genre: [],
+      tone: 'serious',
+      entries: [],
+      status: 'active',
+      franchiseTags: [],
+      culturalWeight: 50,
+      cost: 0,
+    };
+    setFranchiseEdits((prev) => ({ ...prev, [id]: franchise }));
+    setFranchiseSearch('');
+  };
+
   const updateStudio = (name: string, updates: Partial<StudioProfile>) => {
     setStudioEdits((prev) => {
       const base = prev[name] ?? (baseStudioByName.get(name) as StudioProfile);
@@ -1478,6 +1516,33 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       });
     }
 
+    const baseIds = new Set(baseCoreTalent.map((talent) => talent.id));
+    for (const [id, edited] of Object.entries(talentEdits)) {
+      if (baseIds.has(id)) continue;
+      const patchId = `talent:${modId}:${id}`;
+      const payload: TalentPerson = {
+        ...edited,
+        availability: {
+          start: new Date('1970-01-01T00:00:00.000Z'),
+          end: new Date('9999-12-31T23:59:59.999Z'),
+        },
+      };
+      next = upsertPatch(next, {
+        id: patchId,
+        modId,
+        entityType: 'talent',
+        op: 'insert',
+        target: id,
+        payload: stripUndefined(payload),
+      });
+    }
+
+    for (const patch of next.patches || []) {
+      if (patch.modId !== modId || patch.entityType !== 'talent' || patch.op !== 'insert') continue;
+      const target = String(patch.target || '');
+      if (!baseIds.has(target) && !talentEdits[target]) next = removePatch(next, patch.id);
+    }
+
     syncFromBundle(next);
     toast({ title: 'Applied', description: 'Applied talent edits as patches. Click Save to persist.' });
   };
@@ -1506,6 +1571,26 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
         target: base.id,
         payload: stripUndefined(edited),
       });
+    }
+
+    const baseIds = new Set(baseFranchises.map((franchise) => franchise.id));
+    for (const [id, edited] of Object.entries(franchiseEdits)) {
+      if (baseIds.has(id)) continue;
+      const patchId = `franchise:${modId}:${id}`;
+      next = upsertPatch(next, {
+        id: patchId,
+        modId,
+        entityType: 'franchise',
+        op: 'insert',
+        target: id,
+        payload: stripUndefined(edited),
+      });
+    }
+
+    for (const patch of next.patches || []) {
+      if (patch.modId !== modId || patch.entityType !== 'franchise' || patch.op !== 'insert') continue;
+      const target = String(patch.target || '');
+      if (!baseIds.has(target) && !franchiseEdits[target]) next = removePatch(next, patch.id);
     }
 
     syncFromBundle(next);
@@ -1870,19 +1955,27 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const changedTalentCount = useMemo(() => {
     let changed = 0;
+    const baseIds = new Set(baseCoreTalent.map((talent) => talent.id));
     for (const base of baseCoreTalent) {
       const baseEdit = pickTalentEdit(base);
       const edited = talentEdits[base.id] ?? baseEdit;
       if (!deepEqual(stripUndefined(baseEdit), stripUndefined(edited))) changed++;
+    }
+    for (const id of Object.keys(talentEdits)) {
+      if (!baseIds.has(id)) changed++;
     }
     return changed;
   }, [baseCoreTalent, talentEdits]);
 
   const changedFranchiseCount = useMemo(() => {
     let changed = 0;
+    const baseIds = new Set(baseFranchises.map((franchise) => franchise.id));
     for (const base of baseFranchises) {
       const edited = franchiseEdits[base.id] ?? base;
       if (!deepEqual(stripUndefined(base), stripUndefined(edited))) changed++;
+    }
+    for (const id of Object.keys(franchiseEdits)) {
+      if (!baseIds.has(id)) changed++;
     }
     return changed;
   }, [baseFranchises, franchiseEdits]);
@@ -2034,15 +2127,17 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const filteredTalent = useMemo(() => {
     const q = talentSearch.trim().toLowerCase();
-    if (!q) return baseCoreTalent;
-    return baseCoreTalent.filter((t) => `${t.id} ${t.name}`.toLowerCase().includes(q));
-  }, [baseCoreTalent, talentSearch]);
+    const talent = Object.values(talentEdits).sort((a, b) => a.name.localeCompare(b.name));
+    if (!q) return talent;
+    return talent.filter((person) => `${person.id} ${person.name}`.toLowerCase().includes(q));
+  }, [talentEdits, talentSearch]);
 
   const filteredFranchises = useMemo(() => {
     const q = franchiseSearch.trim().toLowerCase();
-    if (!q) return baseFranchises;
-    return baseFranchises.filter((f) => `${f.id} ${f.title}`.toLowerCase().includes(q));
-  }, [baseFranchises, franchiseSearch]);
+    const franchises = Object.values(franchiseEdits).sort((a, b) => a.title.localeCompare(b.title));
+    if (!q) return franchises;
+    return franchises.filter((franchise) => `${franchise.id} ${franchise.title}`.toLowerCase().includes(q));
+  }, [franchiseEdits, franchiseSearch]);
 
   const studiosForEditor = useMemo(() => {
     return Object.values(studioEdits)
@@ -2282,14 +2377,22 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const handleResetTalentRow = (id: string) => {
     const base = baseTalentById.get(id);
-    if (!base) return;
-    setTalentEdits((prev) => ({ ...prev, [id]: pickTalentEdit(base) }));
+    setTalentEdits((prev) => {
+      if (base) return { ...prev, [id]: pickTalentEdit(base) };
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   const handleResetFranchiseRow = (id: string) => {
     const base = baseFranchiseById.get(id);
-    if (!base) return;
-    setFranchiseEdits((prev) => ({ ...prev, [id]: stripUndefined(base) }));
+    setFranchiseEdits((prev) => {
+      if (base) return { ...prev, [id]: stripUndefined(base) };
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   const handleResetStudioRow = (name: string) => {
@@ -3259,9 +3362,10 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                   <div className="text-sm text-muted-foreground">
                     Talent: <span className="font-medium text-foreground">{changedTalentCount}</span> changed
                   </div>
-                  <Button size="sm" onClick={applyTalentEdits} disabled={!isEditorDataReady}>
-                    Apply changes
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={addTalentProfile} disabled={!isEditorDataReady}>Add talent</Button>
+                    <Button size="sm" onClick={applyTalentEdits} disabled={!isEditorDataReady}>Apply changes</Button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -3284,27 +3388,27 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredTalent.map((base) => {
-                      const edited = talentEdits[base.id] ?? pickTalentEdit(base);
-                      const isChanged = !deepEqual(stripUndefined(pickTalentEdit(base)), stripUndefined(edited));
+                    {filteredTalent.map((edited) => {
+                      const base = baseTalentById.get(edited.id);
+                      const isChanged = !base || !deepEqual(stripUndefined(pickTalentEdit(base)), stripUndefined(edited));
 
                       return (
-                        <TableRow key={base.id} className={isChanged ? 'bg-muted/30' : undefined}>
-                          <TableCell className="p-2 font-mono text-xs">{base.id}</TableCell>
+                        <TableRow key={edited.id} className={isChanged ? 'bg-muted/30' : undefined}>
+                          <TableCell className="p-2 font-mono text-xs">{edited.id}</TableCell>
                           <TableCell className="p-2">
-                            <Input className="h-8 min-w-[180px]" value={edited.name} onChange={(e) => updateTalent(base.id, { name: e.target.value })} />
+                            <Input className="h-8 min-w-[180px]" value={edited.name} onChange={(e) => updateTalent(edited.id, { name: e.target.value })} />
                           </TableCell>
                           <TableCell className="p-2">
-                            <Input className="h-8 w-[140px]" value={edited.type} onChange={(e) => updateTalent(base.id, { type: e.target.value as any })} />
+                            <Input className="h-8 w-[140px]" value={edited.type} onChange={(e) => updateTalent(edited.id, { type: e.target.value as any })} />
                           </TableCell>
                           <TableCell className="p-2">
-                            <Input className="h-8 w-[90px]" type="number" value={String(edited.age)} onChange={(e) => updateTalent(base.id, { age: Number(e.target.value) || 0 })} />
+                            <Input className="h-8 w-[90px]" type="number" value={String(edited.age)} onChange={(e) => updateTalent(edited.id, { age: Number(e.target.value) || 0 })} />
                           </TableCell>
                           <TableCell className="p-2">
                             <Input
                               className="h-8 w-[160px]"
                               value={edited.nationality ?? ''}
-                              onChange={(e) => updateTalent(base.id, { nationality: e.target.value || undefined })}
+                              onChange={(e) => updateTalent(edited.id, { nationality: e.target.value || undefined })}
                             />
                           </TableCell>
                           <TableCell className="p-2">
@@ -3312,7 +3416,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                               className="h-8 w-[110px]"
                               type="number"
                               value={String(edited.reputation)}
-                              onChange={(e) => updateTalent(base.id, { reputation: Number(e.target.value) || 0 })}
+                              onChange={(e) => updateTalent(edited.id, { reputation: Number(e.target.value) || 0 })}
                             />
                           </TableCell>
                           <TableCell className="p-2">
@@ -3320,27 +3424,28 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                               className="h-8 w-[120px]"
                               type="number"
                               value={String(edited.marketValue)}
-                              onChange={(e) => updateTalent(base.id, { marketValue: Number(e.target.value) || 0 })}
+                              onChange={(e) => updateTalent(edited.id, { marketValue: Number(e.target.value) || 0 })}
                             />
                           </TableCell>
                           <TableCell className="p-2">
                             <Input
                               className="h-8 min-w-[220px]"
                               value={(edited.genres || []).join(', ')}
-                              onChange={(e) => updateTalentGenres(base.id, e.target.value)}
+                              onChange={(e) => updateTalentGenres(edited.id, e.target.value)}
+                              placeholder="Optional; comma-separated"
                             />
                           </TableCell>
                           <TableCell className="p-2">
                             <Input
                               className="h-8 min-w-[220px]"
                               value={(edited.traits || []).join(', ')}
-                              onChange={(e) => updateTalentTraits(base.id, e.target.value)}
-                              placeholder="(optional)"
+                              onChange={(e) => updateTalentTraits(edited.id, e.target.value)}
+                              placeholder="Optional; comma-separated"
                             />
                           </TableCell>
                           <TableCell className="p-2">
-                            <Button size="sm" variant="ghost" onClick={() => handleResetTalentRow(base.id)}>
-                              Reset
+                            <Button size="sm" variant="ghost" onClick={() => handleResetTalentRow(edited.id)}>
+                              {base ? 'Reset' : 'Remove'}
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -3357,9 +3462,10 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                   <div className="text-sm text-muted-foreground">
                     Franchises: <span className="font-medium text-foreground">{changedFranchiseCount}</span> changed
                   </div>
-                  <Button size="sm" onClick={applyFranchiseEdits} disabled={!isEditorDataReady}>
-                    Apply changes
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={addFranchiseProfile} disabled={!isEditorDataReady}>Add franchise</Button>
+                    <Button size="sm" onClick={applyFranchiseEdits} disabled={!isEditorDataReady}>Apply changes</Button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -3375,32 +3481,33 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                       <TableHead className="p-2">Tone</TableHead>
                       <TableHead className="p-2">Genres</TableHead>
                       <TableHead className="p-2">Cost</TableHead>
-                      <TableHead className="p-2">Tags</TableHead>
+                      <TableHead className="p-2">Tags (optional)</TableHead>
                       <TableHead className="p-2"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredFranchises.map((base) => {
-                      const edited = franchiseEdits[base.id] ?? base;
-                      const isChanged = !deepEqual(stripUndefined(base), stripUndefined(edited));
+                    {filteredFranchises.map((edited) => {
+                      const base = baseFranchiseById.get(edited.id);
+                      const isChanged = !base || !deepEqual(stripUndefined(base), stripUndefined(edited));
 
                       return (
-                        <TableRow key={base.id} className={isChanged ? 'bg-muted/30' : undefined}>
-                          <TableCell className="p-2 font-mono text-xs">{base.id}</TableCell>
+                        <TableRow key={edited.id} className={isChanged ? 'bg-muted/30' : undefined}>
+                          <TableCell className="p-2 font-mono text-xs">{edited.id}</TableCell>
                           <TableCell className="p-2">
-                            <Input className="h-8 min-w-[180px]" value={edited.title} onChange={(e) => updateFranchise(base.id, { title: e.target.value })} />
+                            <Input className="h-8 min-w-[180px]" value={edited.title} onChange={(e) => updateFranchise(edited.id, { title: e.target.value })} />
                           </TableCell>
                           <TableCell className="p-2">
-                            <Input className="h-8 w-[120px]" value={edited.status} onChange={(e) => updateFranchise(base.id, { status: e.target.value as any })} />
+                            <Input className="h-8 w-[120px]" value={edited.status} onChange={(e) => updateFranchise(edited.id, { status: e.target.value as any })} />
                           </TableCell>
                           <TableCell className="p-2">
-                            <Input className="h-8 w-[120px]" value={edited.tone} onChange={(e) => updateFranchise(base.id, { tone: e.target.value as any })} />
+                            <Input className="h-8 w-[120px]" value={edited.tone} onChange={(e) => updateFranchise(edited.id, { tone: e.target.value as any })} />
                           </TableCell>
                           <TableCell className="p-2">
                             <Input
                               className="h-8 min-w-[220px]"
                               value={(edited.genre || []).join(', ')}
-                              onChange={(e) => updateFranchiseGenres(base.id, e.target.value)}
+                              onChange={(e) => updateFranchiseGenres(edited.id, e.target.value)}
+                              placeholder="Optional; comma-separated"
                             />
                           </TableCell>
                           <TableCell className="p-2">
@@ -3408,19 +3515,20 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                               className="h-8 w-[120px]"
                               type="number"
                               value={String(edited.cost ?? 0)}
-                              onChange={(e) => updateFranchise(base.id, { cost: Number(e.target.value) || 0 } as any)}
+                              onChange={(e) => updateFranchise(edited.id, { cost: Number(e.target.value) || 0 } as any)}
                             />
                           </TableCell>
                           <TableCell className="p-2">
                             <Input
                               className="h-8 min-w-[220px]"
                               value={(edited.franchiseTags || []).join(', ')}
-                              onChange={(e) => updateFranchise(base.id, { franchiseTags: splitCsv(e.target.value) })}
+                              onChange={(e) => updateFranchise(edited.id, { franchiseTags: splitCsv(e.target.value) })}
+                              placeholder="Optional; comma-separated"
                             />
                           </TableCell>
                           <TableCell className="p-2">
-                            <Button size="sm" variant="ghost" onClick={() => handleResetFranchiseRow(base.id)}>
-                              Reset
+                            <Button size="sm" variant="ghost" onClick={() => handleResetFranchiseRow(edited.id)}>
+                              {base ? 'Reset' : 'Remove'}
                             </Button>
                           </TableCell>
                         </TableRow>

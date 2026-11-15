@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScriptCharacter, TalentPerson } from '@/types/game';
-import { filterAndSortTalentForRole, filterTalentByPrice } from '@/utils/castingFilters';
+import { filterAndSortTalentForRole, filterTalentByPrice, sortTalentCandidatesForRole } from '@/utils/castingFilters';
 
 function makeTalent(overrides: Partial<TalentPerson> = {}): TalentPerson {
   return {
@@ -57,5 +57,30 @@ describe('filterAndSortTalentForRole', () => {
     const result = filterAndSortTalentForRole([genreOnly, match, lowerReputation], role, { projectGenre: 'drama' });
 
     expect(result.map((talent) => talent.id)).toEqual(['match', 'genre', 'budget']);
+  });
+
+  it('can put lower-cost eligible talent ahead of best-fit candidates', () => {
+    const role = makeRole();
+    const premium = makeTalent({
+      id: 'premium',
+      marketValue: 9_000_000,
+      reputation: 95,
+      age: 30,
+      gender: 'Female',
+      race: 'White/Caucasian',
+      nationality: 'USA',
+    });
+    const budget = makeTalent({
+      id: 'budget',
+      marketValue: 1_000_000,
+      reputation: 50,
+      age: 30,
+      gender: 'Female',
+      race: 'White/Caucasian',
+      nationality: 'USA',
+    });
+
+    expect(sortTalentCandidatesForRole([premium, budget], role, 'price').map((talent) => talent.id))
+      .toEqual(['budget', 'premium']);
   });
 });
