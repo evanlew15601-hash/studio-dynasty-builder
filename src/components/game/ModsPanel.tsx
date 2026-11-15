@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -20,22 +21,28 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { PROVIDER_DEALS, type ProviderDealProfile, type ProviderId } from '@/data/ProviderDealsDatabase';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PROVIDER_DEALS, type DealKind, type ProviderDealProfile, type ProviderId } from '@/data/ProviderDealsDatabase';
 import { PublicDomainGenerator } from '@/data/PublicDomainGenerator';
 import { getWorldFranchiseCatalog } from '@/data/FranchiseCatalog';
 import { STUDIO_PROFILES, type StudioProfile } from '@/data/StudioGenerator';
 import { MediaSourceGenerator } from '@/data/MediaSourceGenerator';
 import { MediaContentGenerator } from '@/data/MediaContentGenerator';
-import { AWARD_SHOWS, type AwardCategoryDefinition, type AwardShowDefinition } from '@/data/AwardsSchedule';
+import { AWARD_SHOWS, type AwardCategoryDefinition, type AwardShowDefinition, type AwardShowMedium } from '@/data/AwardsSchedule';
 import { FRANCHISE_CHARACTER_DB, type FranchiseCharacterDef } from '@/data/FranchiseCharacterDB';
 import { FRANCHISE_ROLE_SETS } from '@/data/RoleDatabase';
 import { PARODY_CHARACTER_NAME_MAP, type ParodyCharacterNameMapEntry } from '@/data/ParodyCharacterNames';
 import { generateInitialTalentPool } from '@/data/WorldGenerator';
-import type { Franchise, Genre, MediaSource, PublicDomainIP, ScriptCharacter, TalentPerson } from '@/types/game';
+import type { ActingSkills, DirectingSkills, Franchise, Genre, MediaSource, Project, PublicDomainIP, ScriptCharacter, TalentPerson } from '@/types/game';
 import type { ModBundle, ModInfo, ModOp, ModPatch } from '@/types/modding';
 import { useToast } from '@/hooks/use-toast';
 import { applyPatchesByKey, applyPatchesToRecord, getPatchesForEntity, normalizeModBundle } from '@/utils/modding';
 import { parseCsv, toCsv } from '@/utils/csv';
+import {
+  ACTING_SKILL_LABELS,
+  DIRECTING_SKILL_LABELS,
+  buildTalentSkills,
+} from '@/utils/talentSkills';
 import { clearModBundle, getActiveModSlot, getModBundle, listModSlots, saveModBundle, setActiveModSlot } from '@/utils/moddingStore';
 import { DatabaseManagerDialog } from './DatabaseManagerDialog';
 
@@ -53,6 +60,8 @@ const ENTITY_TYPES = [
   'mediaHeadlineTemplates',
   'mediaContentTemplates',
 ] as const;
+
+const PROJECT_TYPES: Project['type'][] = ['feature', 'series', 'limited-series', 'documentary'];
 
 const DEFAULT_MOD_VERSION = '1.0.0';
 
@@ -73,6 +82,13 @@ type TalentEdit = {
   traits?: string[];
   specialties?: Genre[];
   genres: TalentPerson['genres'];
+  actingSkills?: ActingSkills;
+  directingSkills?: DirectingSkills;
+  fame?: number;
+  careerStage?: TalentPerson['careerStage'];
+  careerStartYear?: number;
+  archetype?: string;
+  biography?: string;
 };
 
 type NameMappingRow = { key: string; value: string };
@@ -148,6 +164,13 @@ function pickTalentEdit(t: TalentPerson): TalentEdit {
     traits: t.traits,
     specialties: t.specialties,
     genres: t.genres,
+    actingSkills: t.actingSkills,
+    directingSkills: t.directingSkills,
+    fame: t.fame,
+    careerStage: t.careerStage,
+    careerStartYear: t.careerStartYear,
+    archetype: t.archetype,
+    biography: t.biography,
   };
 }
 
@@ -279,6 +302,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const baseMediaById = useMemo(() => new Map(baseMediaSources.map((s) => [s.id, s] as const)), [baseMediaSources]);
 
   const [providerEdits, setProviderEdits] = useState<Record<string, ProviderDealProfile>>({});
+  const [providerSearch, setProviderSearch] = useState('');
+  const [providerKind, setProviderKind] = useState<DealKind>('streaming');
+  const [selectedProviderId, setSelectedProviderId] = useState<ProviderId>('streamflix');
   const [publicDomainSearch, setPublicDomainSearch] = useState('');
   const [publicDomainEdits, setPublicDomainEdits] = useState<Record<string, PublicDomainIP>>({});
   const [publicDomainCharactersKey, setPublicDomainCharactersKey] = useState<string>('pd-1');
@@ -288,6 +314,8 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [characterDbRows, setCharacterDbRows] = useState<FranchiseCharacterDef[]>([]);
   const [talentSearch, setTalentSearch] = useState('');
   const [talentEdits, setTalentEdits] = useState<Record<string, TalentEdit>>({});
+  const [selectedTalentId, setSelectedTalentId] = useState<string | null>(null);
+  const [talentProfileSection, setTalentProfileSection] = useState('profile');
   const [franchiseSearch, setFranchiseSearch] = useState('');
   const [franchiseEdits, setFranchiseEdits] = useState<Record<string, Franchise>>({});
   const [studioSearch, setStudioSearch] = useState('');
@@ -303,6 +331,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [parodyByTemplateIdRows, setParodyByTemplateIdRows] = useState<NameMappingRow[]>([]);
 
   const [awardShowKey, setAwardShowKey] = useState<string>(() => AWARD_SHOWS[0]?.id ?? '');
+  const [awardShowSearch, setAwardShowSearch] = useState('');
   const [awardShowEdits, setAwardShowEdits] = useState<Record<string, AwardShowDefinition>>({});
 
   const [restorePublicDomainId, setRestorePublicDomainId] = useState('');
@@ -679,6 +708,13 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     });
   };
 
+  const handleProviderKindChange = (kind: DealKind) => {
+    setProviderKind(kind);
+    setProviderSearch('');
+    const firstProvider = PROVIDER_DEALS.find((provider) => provider.dealKind === kind);
+    if (firstProvider) setSelectedProviderId(firstProvider.id);
+  };
+
   const updateProviderCsv = (id: ProviderId, field: 'specialties' | 'requirements.preferredGenres', value: string) => {
     const list = splitCsv(value) as any;
     if (field === 'specialties') {
@@ -847,6 +883,11 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     updateTalent(id, { genres: splitCsv(value) as any });
   };
 
+  const updateTalentSpecialties = (id: string, value: string) => {
+    const specialties = splitCsv(value) as Genre[];
+    updateTalent(id, { specialties: specialties.length ? specialties : undefined });
+  };
+
   const updateTalentTraits = (id: string, value: string) => {
     const list = splitCsv(value);
     updateTalent(id, { traits: list.length ? list : undefined });
@@ -879,6 +920,8 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
         genres: [],
       },
     }));
+    setSelectedTalentId(id);
+    setTalentProfileSection('profile');
     setTalentSearch('');
   };
 
@@ -1279,12 +1322,27 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     });
   };
 
+  const updateAwardCategoryEligibility = (
+    showId: string,
+    idx: number,
+    updates: NonNullable<AwardCategoryDefinition['eligibility']>
+  ) => {
+    const show = awardShowEdits[showId] ?? AWARD_SHOWS.find((item) => item.id === showId);
+    const eligibility = show?.categories[idx]?.eligibility ?? {};
+    updateAwardCategory(showId, idx, { eligibility: { ...eligibility, ...updates } });
+  };
+
   const handleAddAwardCategory = (showId: string) => {
     setAwardShowEdits((prev) => {
       const base = prev[showId] ?? (AWARD_SHOWS.find((s) => s.id === showId) as AwardShowDefinition);
       const categories = (base.categories || []).slice();
-      const id = `category-${categories.length + 1}`;
-      categories.push({ id, name: 'New Category', awardKind: 'studio' } as any);
+      let suffix = categories.length + 1;
+      let id = `category-${suffix}`;
+      while (categories.some((category) => category.id === id)) {
+        suffix++;
+        id = `category-${suffix}`;
+      }
+      categories.push({ id, name: 'New Category', awardKind: 'studio' });
       return { ...prev, [showId]: stripUndefined({ ...base, categories }) };
     });
   };
@@ -2073,12 +2131,32 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!awardShowKey) return undefined;
     return isEditorDataReady ? awardShowEdits[awardShowKey] : AWARD_SHOWS.find((s) => s.id === awardShowKey);
   }, [awardShowEdits, awardShowKey, isEditorDataReady]);
+  const awardShowCategories = awardShowRow?.categories ?? [];
 
   const awardShowsForEditor = useMemo(() => {
     return Object.values(awardShowEdits)
       .slice()
       .sort((a, b) => a.ceremonyWeek - b.ceremonyWeek || a.id.localeCompare(b.id));
   }, [awardShowEdits]);
+
+  const filteredAwardShows = useMemo(() => {
+    const query = awardShowSearch.trim().toLowerCase();
+    const shows = isEditorDataReady ? awardShowsForEditor : AWARD_SHOWS;
+    if (!query) return shows;
+    return shows.filter((show) => `${show.id} ${show.name} ${show.medium}`.toLowerCase().includes(query));
+  }, [awardShowSearch, awardShowsForEditor, isEditorDataReady]);
+
+  const filteredProviders = useMemo(() => {
+    const query = providerSearch.trim().toLowerCase();
+    return PROVIDER_DEALS
+      .filter((provider) => provider.dealKind === providerKind)
+      .filter((provider) => {
+        const edited = providerEdits[provider.id] ?? provider;
+        return !query || `${provider.id} ${edited.name}`.toLowerCase().includes(query);
+      });
+  }, [providerEdits, providerKind, providerSearch]);
+
+  const selectedProvider = providerEdits[selectedProviderId] ?? baseProvidersById.get(selectedProviderId);
 
   const publicDomainIPsForEditor = useMemo(() => {
     return Object.values(publicDomainEdits)
@@ -2131,6 +2209,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!q) return talent;
     return talent.filter((person) => `${person.id} ${person.name}`.toLowerCase().includes(q));
   }, [talentEdits, talentSearch]);
+
+  const selectedTalent = selectedTalentId ? talentEdits[selectedTalentId] ?? null : null;
+  const selectedActingSkills = selectedTalent?.type === 'actor'
+    ? selectedTalent.actingSkills ?? buildTalentSkills('actor', selectedTalent, selectedTalent.id)
+    : null;
+  const selectedDirectingSkills = selectedTalent?.type === 'director'
+    ? selectedTalent.directingSkills ?? buildTalentSkills('director', selectedTalent, selectedTalent.id)
+    : null;
 
   const filteredFranchises = useMemo(() => {
     const q = franchiseSearch.trim().toLowerCase();
@@ -2383,6 +2469,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       delete next[id];
       return next;
     });
+    if (!base && selectedTalentId === id) setSelectedTalentId(null);
   };
 
   const handleResetFranchiseRow = (id: string) => {
@@ -2669,12 +2756,12 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
             <Tabs defaultValue="providerDeals" className="w-full">
               <TabsList className="flex flex-wrap">
-                <TabsTrigger value="providerDeals">Provider Deals</TabsTrigger>
+                <TabsTrigger value="providerDeals">Networks & Streaming</TabsTrigger>
                 <TabsTrigger value="publicDomain">Public Domain IP</TabsTrigger>
                 <TabsTrigger value="pdCharacters">PD Characters</TabsTrigger>
                 <TabsTrigger value="franchiseRoles">Franchise Roles</TabsTrigger>
                 <TabsTrigger value="franchiseCharacters">Franchise Characters</TabsTrigger>
-                <TabsTrigger value="talent">Talent (Core)</TabsTrigger>
+                <TabsTrigger value="talent">Talent Profiles</TabsTrigger>
                 <TabsTrigger value="franchises">Franchises</TabsTrigger>
                 <TabsTrigger value="awardShows">Award Shows</TabsTrigger>
                 <TabsTrigger value="studios">Studios</TabsTrigger>
@@ -2686,103 +2773,119 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
               <TabsContent value="providerDeals" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm text-muted-foreground">
-                    Provider Deals: <span className="font-medium text-foreground">{changedProviderCount}</span> changed
+                    Networks & streaming platforms: <span className="font-medium text-foreground">{changedProviderCount}</span> changed
                   </div>
                   <Button size="sm" onClick={applyProviderEdits} disabled={!isEditorDataReady}>
                     Apply changes
                   </Button>
                 </div>
 
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="p-2">ID</TableHead>
-                      <TableHead className="p-2">Name</TableHead>
-                      <TableHead className="p-2">Kind</TableHead>
-                      <TableHead className="p-2">Share</TableHead>
-                      <TableHead className="p-2">Avg rate</TableHead>
-                      <TableHead className="p-2">Bonus</TableHead>
-                      <TableHead className="p-2">Min quality</TableHead>
-                      <TableHead className="p-2">Preferred genres</TableHead>
-                      <TableHead className="p-2"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {PROVIDER_DEALS.map((base) => {
-                      const edited = providerEdits[base.id] ?? base;
-                      const isChanged = !deepEqual(stripUndefined(base), stripUndefined(edited));
-
-                      return (
-                        <TableRow key={base.id} className={isChanged ? 'bg-muted/30' : undefined}>
-                          <TableCell className="p-2 font-mono text-xs">{base.id}</TableCell>
-                          <TableCell className="p-2">
-                            <Input className="h-8 min-w-[180px]" value={edited.name} onChange={(e) => updateProvider(base.id, { name: e.target.value })} />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Select value={edited.dealKind} onValueChange={(v) => updateProvider(base.id, { dealKind: v as any })}>
-                              <SelectTrigger className="h-8 w-[140px]">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="streaming">streaming</SelectItem>
-                                <SelectItem value="cable">cable</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 w-[110px]"
-                              type="number"
-                              value={String(edited.marketShare)}
-                              onChange={(e) => updateProvider(base.id, { marketShare: Number(e.target.value) || 0 })}
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 w-[120px]"
-                              type="number"
-                              value={String(edited.averageRate)}
-                              onChange={(e) => updateProvider(base.id, { averageRate: Number(e.target.value) || 0 })}
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 w-[90px]"
-                              type="number"
-                              step="0.01"
-                              value={String(edited.bonusMultiplier)}
-                              onChange={(e) => updateProvider(base.id, { bonusMultiplier: Number(e.target.value) || 0 })}
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 w-[120px]"
-                              type="number"
-                              value={String((edited as any).requirements?.minQuality ?? 0)}
-                              onChange={(e) => {
-                                const v = Number(e.target.value) || 0;
-                                updateProvider(base.id, { requirements: { ...(edited as any).requirements, minQuality: v } } as any);
-                              }}
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 min-w-[220px]"
-                              value={(((edited as any).requirements?.preferredGenres as string[]) || []).join(', ')}
-                              onChange={(e) => updateProviderCsv(base.id, 'requirements.preferredGenres', e.target.value)}
-                              placeholder="drama, action"
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Button size="sm" variant="ghost" onClick={() => handleResetProviderRow(base.id)}>
-                              Reset
+                <Tabs value={providerKind} onValueChange={(value) => handleProviderKindChange(value as DealKind)}>
+                  <TabsList>
+                    <TabsTrigger value="streaming">Streaming platforms</TabsTrigger>
+                    <TabsTrigger value="cable">TV networks</TabsTrigger>
+                  </TabsList>
+                  <div className="mt-3 grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
+                    <section className="space-y-2" aria-label={`${providerKind} providers`}>
+                      <Input value={providerSearch} onChange={(event) => setProviderSearch(event.target.value)} placeholder="Search providers..." />
+                      <div className="max-h-[28rem] space-y-1 overflow-y-auto rounded-md border p-1">
+                        {filteredProviders.map((provider) => {
+                          const edited = providerEdits[provider.id] ?? provider;
+                          return (
+                            <Button
+                              key={provider.id}
+                              type="button"
+                              variant={selectedProviderId === provider.id ? 'secondary' : 'ghost'}
+                              className="h-auto w-full justify-start py-2 text-left"
+                              onClick={() => setSelectedProviderId(provider.id)}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate">{edited.name}</span>
+                                <span className="block font-mono text-xs text-muted-foreground">{provider.id}</span>
+                              </span>
                             </Button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                          );
+                        })}
+                        {filteredProviders.length === 0 && <p className="p-3 text-sm text-muted-foreground">No providers match.</p>}
+                      </div>
+                    </section>
+
+                    {selectedProvider && (
+                      <section className="min-w-0 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h3 className="font-semibold">{selectedProvider.name}</h3>
+                            <p className="font-mono text-xs text-muted-foreground">{selectedProvider.id}</p>
+                          </div>
+                          <Button size="sm" variant="ghost" onClick={() => handleResetProviderRow(selectedProvider.id)}>Reset profile</Button>
+                        </div>
+
+                        <Tabs defaultValue="profile">
+                          <TabsList className="flex h-auto flex-wrap">
+                            <TabsTrigger value="profile">Profile</TabsTrigger>
+                            <TabsTrigger value="deal">Deal terms</TabsTrigger>
+                            <TabsTrigger value="requirements">Requirements</TabsTrigger>
+                            <TabsTrigger value="audience">Audience</TabsTrigger>
+                          </TabsList>
+                          <TabsContent value="profile" className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-profile-name">Provider name</Label>
+                              <Input id="provider-profile-name" value={selectedProvider.name} onChange={(event) => updateProvider(selectedProvider.id, { name: event.target.value })} />
+                            </div>
+                            <div className="space-y-1">
+                              <Label>Provider type</Label>
+                              <p className="rounded-md border px-3 py-2 text-sm">{selectedProvider.dealKind === 'streaming' ? 'Streaming platform' : 'TV network'}</p>
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-market-share">Market share (%)</Label>
+                              <Input id="provider-market-share" type="number" min="0" max="100" value={String(selectedProvider.marketShare)} onChange={(event) => updateProvider(selectedProvider.id, { marketShare: Math.max(0, Math.min(100, Number(event.target.value) || 0)) })} />
+                            </div>
+                          </TabsContent>
+                          <TabsContent value="deal" className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-average-rate">Average deal rate</Label>
+                              <Input id="provider-average-rate" type="number" min="0" value={String(selectedProvider.averageRate)} onChange={(event) => updateProvider(selectedProvider.id, { averageRate: Math.max(0, Number(event.target.value) || 0) })} />
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-bonus-multiplier">Bonus multiplier</Label>
+                              <Input id="provider-bonus-multiplier" type="number" min="0" step="0.01" value={String(selectedProvider.bonusMultiplier)} onChange={(event) => updateProvider(selectedProvider.id, { bonusMultiplier: Math.max(0, Number(event.target.value) || 0) })} />
+                            </div>
+                          </TabsContent>
+                          <TabsContent value="requirements" className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-min-quality">Minimum quality</Label>
+                              <Input id="provider-min-quality" type="number" min="0" max="100" value={String(selectedProvider.requirements.minQuality)} onChange={(event) => updateProvider(selectedProvider.id, { requirements: { ...selectedProvider.requirements, minQuality: Math.max(0, Math.min(100, Number(event.target.value) || 0)) } })} />
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-min-budget">Minimum budget</Label>
+                              <Input id="provider-min-budget" type="number" min="0" value={selectedProvider.requirements.minBudget ?? ''} onChange={(event) => updateProvider(selectedProvider.id, { requirements: { ...selectedProvider.requirements, minBudget: event.target.value ? Math.max(0, Number(event.target.value)) : undefined } })} placeholder="No minimum" />
+                            </div>
+                            <div className="space-y-1 sm:col-span-2">
+                              <Label htmlFor="provider-preferred-genres">Preferred genres</Label>
+                              <Input id="provider-preferred-genres" value={(selectedProvider.requirements.preferredGenres ?? []).join(', ')} onChange={(event) => updateProviderCsv(selectedProvider.id, 'requirements.preferredGenres', event.target.value)} placeholder="Optional, comma-separated" />
+                            </div>
+                          </TabsContent>
+                          <TabsContent value="audience" className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-viewers-share">Viewers per market-share point</Label>
+                              <Input id="provider-viewers-share" type="number" min="0" value={String(selectedProvider.expectations.viewersPerShare)} onChange={(event) => updateProvider(selectedProvider.id, { expectations: { ...selectedProvider.expectations, viewersPerShare: Math.max(0, Number(event.target.value) || 0) } })} />
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor="provider-completion-rate">Completion rate (%)</Label>
+                              <Input id="provider-completion-rate" type="number" min="0" max="100" value={String(selectedProvider.expectations.completionRate)} onChange={(event) => updateProvider(selectedProvider.id, { expectations: { ...selectedProvider.expectations, completionRate: Math.max(0, Math.min(100, Number(event.target.value) || 0)) } })} />
+                            </div>
+                            {selectedProvider.dealKind === 'streaming' && (
+                              <div className="space-y-1">
+                                <Label htmlFor="provider-subscriber-growth">Subscriber growth rate</Label>
+                                <Input id="provider-subscriber-growth" type="number" min="0" step="0.001" value={String(selectedProvider.expectations.subscriberGrowthRate)} onChange={(event) => updateProvider(selectedProvider.id, { expectations: { ...selectedProvider.expectations, subscriberGrowthRate: Math.max(0, Number(event.target.value) || 0) } })} />
+                              </div>
+                            )}
+                          </TabsContent>
+                        </Tabs>
+                      </section>
+                    )}
+                  </div>
+                </Tabs>
               </TabsContent>
 
               <TabsContent value="publicDomain" className="space-y-3">
@@ -3375,15 +3478,11 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="p-2">ID</TableHead>
-                      <TableHead className="p-2">Name</TableHead>
+                      <TableHead className="p-2">Profile</TableHead>
                       <TableHead className="p-2">Type</TableHead>
                       <TableHead className="p-2">Age</TableHead>
-                      <TableHead className="p-2">Nationality</TableHead>
-                      <TableHead className="p-2">Reputation</TableHead>
-                      <TableHead className="p-2">Market</TableHead>
-                      <TableHead className="p-2">Genres</TableHead>
-                      <TableHead className="p-2">Traits</TableHead>
+                      <TableHead className="p-2">Popularity</TableHead>
+                      <TableHead className="p-2">Market value</TableHead>
                       <TableHead className="p-2"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -3394,56 +3493,25 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
                       return (
                         <TableRow key={edited.id} className={isChanged ? 'bg-muted/30' : undefined}>
-                          <TableCell className="p-2 font-mono text-xs">{edited.id}</TableCell>
                           <TableCell className="p-2">
-                            <Input className="h-8 min-w-[180px]" value={edited.name} onChange={(e) => updateTalent(edited.id, { name: e.target.value })} />
+                            <div className="font-medium">{edited.name}</div>
+                            <div className="font-mono text-xs text-muted-foreground">{edited.id}</div>
                           </TableCell>
-                          <TableCell className="p-2">
-                            <Input className="h-8 w-[140px]" value={edited.type} onChange={(e) => updateTalent(edited.id, { type: e.target.value as any })} />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input className="h-8 w-[90px]" type="number" value={String(edited.age)} onChange={(e) => updateTalent(edited.id, { age: Number(e.target.value) || 0 })} />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 w-[160px]"
-                              value={edited.nationality ?? ''}
-                              onChange={(e) => updateTalent(edited.id, { nationality: e.target.value || undefined })}
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 w-[110px]"
-                              type="number"
-                              value={String(edited.reputation)}
-                              onChange={(e) => updateTalent(edited.id, { reputation: Number(e.target.value) || 0 })}
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 w-[120px]"
-                              type="number"
-                              value={String(edited.marketValue)}
-                              onChange={(e) => updateTalent(edited.id, { marketValue: Number(e.target.value) || 0 })}
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 min-w-[220px]"
-                              value={(edited.genres || []).join(', ')}
-                              onChange={(e) => updateTalentGenres(edited.id, e.target.value)}
-                              placeholder="Optional; comma-separated"
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              className="h-8 min-w-[220px]"
-                              value={(edited.traits || []).join(', ')}
-                              onChange={(e) => updateTalentTraits(edited.id, e.target.value)}
-                              placeholder="Optional; comma-separated"
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
+                          <TableCell className="p-2 capitalize">{edited.type}</TableCell>
+                          <TableCell className="p-2">{edited.age}</TableCell>
+                          <TableCell className="p-2">{Math.round(edited.fame ?? edited.reputation)}/100</TableCell>
+                          <TableCell className="p-2">{edited.marketValue.toLocaleString()}</TableCell>
+                          <TableCell className="p-2 text-right">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedTalentId(edited.id);
+                                setTalentProfileSection('profile');
+                              }}
+                            >
+                              Edit profile
+                            </Button>
                             <Button size="sm" variant="ghost" onClick={() => handleResetTalentRow(edited.id)}>
                               {base ? 'Reset' : 'Remove'}
                             </Button>
@@ -3454,7 +3522,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                   </TableBody>
                 </Table>
 
-                <p className="text-xs text-muted-foreground">Tip: this edits the stable <code>core:*</code> talent set (not the randomly-generated filler talent).</p>
+                <p className="text-xs text-muted-foreground">
+                  Edit stable core profiles or add mod profiles. Randomly generated filler talent is not part of this database.
+                </p>
               </TabsContent>
 
               <TabsContent value="franchises" className="space-y-3">
@@ -3543,158 +3613,264 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
               <TabsContent value="awardShows" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm text-muted-foreground">
-                    Award Shows: <span className="font-medium text-foreground">{awardShowIsChanged ? 'changed' : 'no changes'}</span>
+                    Award shows & categories: <span className="font-medium text-foreground">{awardShowIsChanged ? 'selected show changed' : 'selected show unchanged'}</span>
                   </div>
                   <Button size="sm" onClick={applyAwardShowEdits} disabled={!isEditorDataReady}>
                     Apply changes
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Award show</Label>
-                    <Select value={awardShowKey} onValueChange={setAwardShowKey}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(isEditorDataReady ? awardShowsForEditor : AWARD_SHOWS).map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.id}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="flex items-end justify-end gap-2">
-                    {isEditorDataReady && deletedBaseAwardShowIds.length ? (
-                      <Select
-                        value={restoreAwardShowId}
-                        onValueChange={(v) => {
-                          setRestoreAwardShowId('');
-                          handleRestoreAwardShow(v);
-                        }}
-                      >
-                        <SelectTrigger className="h-8 w-[220px]">
-                          <SelectValue placeholder={`Restore deleted (${deletedBaseAwardShowIds.length})`} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {deletedBaseAwardShowIds.map((id) => (
-                            <SelectItem key={id} value={id}>
-                              {id}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : null}
-                    <Button size="sm" variant="secondary" onClick={handleResetAwardShowsView}>
-                      Reset schedule
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={handleAddAwardShow}>
-                      Add show
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={!awardShowKey}
-                      onClick={() =>
-                        confirmDelete(`Delete award show "${awardShowKey}"?`, () => handleDeleteAwardShow(awardShowKey), 'Delete award show?', 'Delete show')
-                      }
-                    >
-                      Delete show
-                    </Button>
-                    <Button size="sm" variant="secondary" disabled={!awardShowKey} onClick={handleResetAwardShow}>
-                      Reset view
-                    </Button>
-                    <Button size="sm" variant="secondary" disabled={!awardShowKey} onClick={() => handleAddAwardCategory(awardShowKey)}>
-                      Add category
-                    </Button>
-                  </div>
-                </div>
-
-                {awardShowKey ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Name</Label>
-                        <Input value={awardShowRow?.name ?? ''} onChange={(e) => updateAwardShow(awardShowKey, { name: e.target.value })} />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Ceremony week</Label>
-                        <Input
-                          type="number"
-                          value={String(awardShowRow?.ceremonyWeek ?? 0)}
-                          onChange={(e) => updateAwardShow(awardShowKey, { ceremonyWeek: Number(e.target.value) || 0 } as any)}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Prestige</Label>
-                        <Input
-                          type="number"
-                          value={String((awardShowRow as any)?.prestige ?? 0)}
-                          onChange={(e) => updateAwardShow(awardShowKey, { prestige: Number(e.target.value) || 0 } as any)}
-                        />
-                      </div>
+                <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+                  <section className="space-y-2" aria-label="Award show database">
+                    <Label htmlFor="award-show-search">Award shows</Label>
+                    <Input id="award-show-search" value={awardShowSearch} onChange={(event) => setAwardShowSearch(event.target.value)} placeholder="Search shows..." />
+                    <div className="max-h-[34rem] space-y-1 overflow-y-auto rounded-md border p-1">
+                      {filteredAwardShows.map((show) => (
+                        <Button
+                          key={show.id}
+                          type="button"
+                          variant={awardShowKey === show.id ? 'secondary' : 'ghost'}
+                          className="h-auto w-full justify-start py-2 text-left"
+                          onClick={() => setAwardShowKey(show.id)}
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate">{show.name}</span>
+                            <span className="block text-xs text-muted-foreground">{show.medium === 'tv' ? 'Television' : 'Film'} · Week {show.ceremonyWeek}</span>
+                          </span>
+                        </Button>
+                      ))}
+                      {filteredAwardShows.length === 0 && <p className="p-3 text-sm text-muted-foreground">No shows match.</p>}
                     </div>
+                  </section>
 
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="p-2">id</TableHead>
-                          <TableHead className="p-2">Name</TableHead>
-                          <TableHead className="p-2">Kind</TableHead>
-                          <TableHead className="p-2"></TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {(awardShowRow?.categories || []).map((c, idx) => (
-                          <TableRow key={`${c.id}-${idx}`}>
-                            <TableCell className="p-2">
-                              <Input
-                                className="h-8 w-[160px] font-mono text-xs"
-                                value={c.id}
-                                onChange={(e) => updateAwardCategory(awardShowKey, idx, { id: e.target.value })}
-                              />
-                            </TableCell>
-                            <TableCell className="p-2">
-                              <Input
-                                className="h-8 min-w-[240px]"
-                                value={c.name}
-                                onChange={(e) => updateAwardCategory(awardShowKey, idx, { name: e.target.value })}
-                              />
-                            </TableCell>
-                            <TableCell className="p-2">
-                              <Select
-                                value={(c as any).awardKind ?? 'studio'}
-                                onValueChange={(v) => updateAwardCategory(awardShowKey, idx, { awardKind: v as any } as any)}
-                              >
-                                <SelectTrigger className="h-8 w-[140px]">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="studio">studio</SelectItem>
-                                  <SelectItem value="talent">talent</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </TableCell>
-                            <TableCell className="p-2">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  confirmDelete(`Delete award category "${c.id}"?`, () => handleDeleteAwardCategory(awardShowKey, idx))
-                                }
-                              >
-                                Delete
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                ) : null}
+                  {awardShowKey && awardShowRow ? (
+                    <section className="min-w-0 space-y-3">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {isEditorDataReady && deletedBaseAwardShowIds.length > 0 && (
+                          <Select
+                            value={restoreAwardShowId}
+                            onValueChange={(value) => {
+                              setRestoreAwardShowId('');
+                              handleRestoreAwardShow(value);
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-[220px]">
+                              <SelectValue placeholder={`Restore deleted (${deletedBaseAwardShowIds.length})`} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {deletedBaseAwardShowIds.map((id) => <SelectItem key={id} value={id}>{id}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        <Button size="sm" variant="secondary" onClick={handleResetAwardShowsView}>Reset schedule</Button>
+                        <Button size="sm" variant="secondary" onClick={handleAddAwardShow}>Add show</Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => confirmDelete(`Delete award show "${awardShowKey}"?`, () => handleDeleteAwardShow(awardShowKey), 'Delete award show?', 'Delete show')}
+                        >
+                          Delete show
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={handleResetAwardShow}>Reset show</Button>
+                      </div>
+
+                      <Tabs defaultValue="schedule">
+                        <TabsList>
+                          <TabsTrigger value="schedule">Show profile</TabsTrigger>
+                          <TabsTrigger value="categories">Award categories ({awardShowCategories.length})</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="schedule" className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor="award-show-name">Show name</Label>
+                            <Input id="award-show-name" value={awardShowRow.name} onChange={(event) => updateAwardShow(awardShowKey, { name: event.target.value })} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="award-show-medium">Medium</Label>
+                            <Select value={awardShowRow.medium} onValueChange={(value) => updateAwardShow(awardShowKey, { medium: value as AwardShowMedium })}>
+                              <SelectTrigger id="award-show-medium"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="film">Film</SelectItem>
+                                <SelectItem value="tv">Television</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="award-nomination-week">Nomination week</Label>
+                            <Input id="award-nomination-week" type="number" min="1" max="52" value={String(awardShowRow.nominationWeek)} onChange={(event) => updateAwardShow(awardShowKey, { nominationWeek: Math.max(1, Math.min(52, Number(event.target.value) || 1)) })} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="award-ceremony-week">Ceremony week</Label>
+                            <Input id="award-ceremony-week" type="number" min="1" max="52" value={String(awardShowRow.ceremonyWeek)} onChange={(event) => updateAwardShow(awardShowKey, { ceremonyWeek: Math.max(1, Math.min(52, Number(event.target.value) || 1)) })} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="award-cutoff-week">Eligibility cutoff week</Label>
+                            <Input id="award-cutoff-week" type="number" min="1" max="52" value={String(awardShowRow.eligibilityCutoffWeek)} onChange={(event) => updateAwardShow(awardShowKey, { eligibilityCutoffWeek: Math.max(1, Math.min(52, Number(event.target.value) || 1)) })} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="award-cooldown-weeks">Cooldown after ceremony (weeks)</Label>
+                            <Input id="award-cooldown-weeks" type="number" min="0" value={String(awardShowRow.cooldownWeeks)} onChange={(event) => updateAwardShow(awardShowKey, { cooldownWeeks: Math.max(0, Number(event.target.value) || 0) })} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="award-prestige">Prestige</Label>
+                            <Input id="award-prestige" type="number" min="0" value={String(awardShowRow.prestige)} onChange={(event) => updateAwardShow(awardShowKey, { prestige: Math.max(0, Number(event.target.value) || 0) })} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="award-momentum">Awards momentum bonus</Label>
+                            <Input id="award-momentum" type="number" min="0" value={String(awardShowRow.momentumBonus)} onChange={(event) => updateAwardShow(awardShowKey, { momentumBonus: Math.max(0, Number(event.target.value) || 0) })} />
+                          </div>
+                        </TabsContent>
+
+                        <TabsContent value="categories" className="mt-0 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm text-muted-foreground">Category rules determine which projects and talent can be nominated.</p>
+                            <Button size="sm" variant="outline" onClick={() => handleAddAwardCategory(awardShowKey)}>Add category</Button>
+                          </div>
+                          {awardShowCategories.length === 0 ? (
+                            <p className="rounded-md border p-4 text-sm text-muted-foreground">No award categories yet. Add one to make this show eligible for nominations.</p>
+                          ) : (
+                            <div className="grid gap-3 xl:grid-cols-2">
+                              {awardShowCategories.map((category, idx) => {
+                                const awardKind = category.awardKind ?? 'studio';
+                                return (
+                                <div key={`${category.id}-${idx}`} className="space-y-3 rounded-md border p-3">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                                      <div className="space-y-1">
+                                        <Label htmlFor={`award-category-name-${idx}`}>Award name</Label>
+                                        <Input id={`award-category-name-${idx}`} value={category.name} onChange={(event) => updateAwardCategory(awardShowKey, idx, { name: event.target.value })} />
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label htmlFor={`award-category-id-${idx}`}>Category ID</Label>
+                                        <Input id={`award-category-id-${idx}`} className="font-mono text-xs" value={category.id} onChange={(event) => updateAwardCategory(awardShowKey, idx, { id: event.target.value })} />
+                                      </div>
+                                    </div>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => confirmDelete(`Delete award category "${category.id}"?`, () => handleDeleteAwardCategory(awardShowKey, idx))}
+                                    >
+                                      Delete
+                                    </Button>
+                                  </div>
+
+                                  <div className="grid gap-2 sm:grid-cols-2">
+                                    <div className="space-y-1">
+                                      <Label htmlFor={`award-category-kind-${idx}`}>Award recipient</Label>
+                                      <Select
+                                        value={awardKind}
+                                        onValueChange={(value) => updateAwardCategory(
+                                          awardShowKey,
+                                          idx,
+                                          value === 'talent'
+                                            ? { awardKind: 'talent', talent: category.talent ?? { type: 'actor' } }
+                                            : { awardKind: 'studio', talent: undefined }
+                                        )}
+                                      >
+                                        <SelectTrigger id={`award-category-kind-${idx}`}><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="studio">Project / studio</SelectItem>
+                                          <SelectItem value="talent">Talent</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label htmlFor={`award-category-bias-${idx}`}>Scoring bias</Label>
+                                      <Input id={`award-category-bias-${idx}`} type="number" value={category.bias ?? 0} onChange={(event) => updateAwardCategory(awardShowKey, idx, { bias: Number(event.target.value) || 0 })} />
+                                    </div>
+                                  </div>
+
+                                  {awardKind === 'talent' && (
+                                    <div className="grid gap-2 sm:grid-cols-2">
+                                      <div className="space-y-1">
+                                        <Label htmlFor={`award-category-talent-type-${idx}`}>Talent role</Label>
+                                        <Select
+                                          value={category.talent?.type ?? 'actor'}
+                                          onValueChange={(value) => updateAwardCategory(awardShowKey, idx, { talent: { ...(category.talent ?? {}), type: value as 'actor' | 'director' } })}
+                                        >
+                                          <SelectTrigger id={`award-category-talent-type-${idx}`}><SelectValue /></SelectTrigger>
+                                          <SelectContent>
+                                            <SelectItem value="actor">Actor</SelectItem>
+                                            <SelectItem value="director">Director</SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label htmlFor={`award-category-gender-${idx}`}>Gender eligibility</Label>
+                                        <Select
+                                          value={category.talent?.gender ?? 'any'}
+                                          onValueChange={(value) => updateAwardCategory(awardShowKey, idx, { talent: { ...(category.talent ?? { type: 'actor' }), gender: value === 'any' ? undefined : value as TalentPerson['gender'] } })}
+                                        >
+                                          <SelectTrigger id={`award-category-gender-${idx}`}><SelectValue /></SelectTrigger>
+                                          <SelectContent>
+                                            <SelectItem value="any">Any</SelectItem>
+                                            <SelectItem value="Male">Male</SelectItem>
+                                            <SelectItem value="Female">Female</SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+                                      {category.talent?.type === 'actor' && (
+                                        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                                          <Switch
+                                            checked={!!category.talent.supporting}
+                                            onCheckedChange={(checked) => updateAwardCategory(awardShowKey, idx, { talent: { ...(category.talent ?? { type: 'actor' }), supporting: checked } })}
+                                          />
+                                          Supporting performance only
+                                        </label>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  <div className="space-y-2 rounded-md bg-muted/40 p-3">
+                                    <p className="text-sm font-medium">Eligibility</p>
+                                    <div className="space-y-1">
+                                      <Label htmlFor={`award-category-genres-${idx}`}>Eligible genres</Label>
+                                      <Input
+                                        id={`award-category-genres-${idx}`}
+                                        value={(category.eligibility?.genres ?? []).join(', ')}
+                                        onChange={(event) => {
+                                          const genres = splitCsv(event.target.value) as Genre[];
+                                          updateAwardCategoryEligibility(awardShowKey, idx, { genres: genres.length ? genres : undefined });
+                                        }}
+                                        placeholder="Any genre"
+                                      />
+                                    </div>
+                                    <div className="grid gap-2 sm:grid-cols-2">
+                                      {PROJECT_TYPES.map((projectType) => (
+                                        <label key={projectType} className="flex items-center gap-2 text-sm">
+                                          <Switch
+                                            checked={(category.eligibility?.projectTypes ?? []).includes(projectType)}
+                                            onCheckedChange={(checked) => {
+                                              const current = category.eligibility?.projectTypes ?? [];
+                                              const projectTypes = checked
+                                                ? [...new Set([...current, projectType])]
+                                                : current.filter((value) => value !== projectType);
+                                              updateAwardCategoryEligibility(awardShowKey, idx, { projectTypes: projectTypes.length ? projectTypes : undefined });
+                                            }}
+                                          />
+                                          {projectType}
+                                        </label>
+                                      ))}
+                                    </div>
+                                    <label className="flex items-center gap-2 text-sm">
+                                      <Switch
+                                        checked={!!category.eligibility?.requireAnimation}
+                                        onCheckedChange={(checked) => updateAwardCategoryEligibility(awardShowKey, idx, { requireAnimation: checked || undefined })}
+                                      />
+                                      Animation projects only
+                                    </label>
+                                  </div>
+                                </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </TabsContent>
+                      </Tabs>
+                    </section>
+                  ) : (
+                    <p className="rounded-md border p-4 text-sm text-muted-foreground">Select or add an award show to edit its schedule and categories.</p>
+                  )}
+                </div>
               </TabsContent>
 
               <TabsContent value="studios" className="space-y-3">
@@ -4365,6 +4541,237 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
             </div>
           </TabsContent>
         </Tabs>
+        <Dialog
+          open={!!selectedTalent}
+          onOpenChange={(open) => {
+            if (!open) setSelectedTalentId(null);
+          }}
+        >
+          <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{selectedTalent?.name ?? 'Talent profile'}</DialogTitle>
+            </DialogHeader>
+            {selectedTalent && (
+              <Tabs
+                value={talentProfileSection}
+                onValueChange={setTalentProfileSection}
+                orientation="vertical"
+                className="grid gap-4 md:grid-cols-[170px_minmax(0,1fr)]"
+              >
+                <TabsList className="flex h-auto flex-col items-stretch justify-start gap-1">
+                  <TabsTrigger className="justify-start" value="profile">Profile</TabsTrigger>
+                  <TabsTrigger className="justify-start" value="skills">Skills</TabsTrigger>
+                  <TabsTrigger className="justify-start" value="popularity">Popularity & market</TabsTrigger>
+                  <TabsTrigger className="justify-start" value="career">Career & background</TabsTrigger>
+                </TabsList>
+
+                <div className="min-w-0">
+                  <TabsContent value="profile" className="mt-0 space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-name">Name</Label>
+                        <Input id="talent-profile-name" value={selectedTalent.name} onChange={(event) => updateTalent(selectedTalent.id, { name: event.target.value })} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-type">Profession</Label>
+                        <Select value={selectedTalent.type} onValueChange={(value) => updateTalent(selectedTalent.id, { type: value as TalentPerson['type'] })}>
+                          <SelectTrigger id="talent-profile-type"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="actor">Actor</SelectItem>
+                            <SelectItem value="director">Director</SelectItem>
+                            <SelectItem value="writer">Writer</SelectItem>
+                            <SelectItem value="producer">Producer</SelectItem>
+                            <SelectItem value="cinematographer">Cinematographer</SelectItem>
+                            <SelectItem value="editor">Editor</SelectItem>
+                            <SelectItem value="composer">Composer</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-age">Age</Label>
+                        <Input id="talent-profile-age" type="number" min="0" value={String(selectedTalent.age)} onChange={(event) => updateTalent(selectedTalent.id, { age: Number(event.target.value) || 0 })} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-nationality">Nationality</Label>
+                        <Input id="talent-profile-nationality" value={selectedTalent.nationality ?? ''} onChange={(event) => updateTalent(selectedTalent.id, { nationality: event.target.value || undefined })} placeholder="Optional" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-gender">Gender</Label>
+                        <Select
+                          value={selectedTalent.gender ?? 'not-set'}
+                          onValueChange={(value) => updateTalent(selectedTalent.id, { gender: value === 'not-set' ? undefined : value as TalentPerson['gender'] })}
+                        >
+                          <SelectTrigger id="talent-profile-gender"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="not-set">Not set</SelectItem>
+                            <SelectItem value="Male">Male</SelectItem>
+                            <SelectItem value="Female">Female</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-race">Race</Label>
+                        <Select
+                          value={selectedTalent.race ?? 'not-set'}
+                          onValueChange={(value) => updateTalent(selectedTalent.id, { race: value === 'not-set' ? undefined : value as TalentPerson['race'] })}
+                        >
+                          <SelectTrigger id="talent-profile-race"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="not-set">Not set</SelectItem>
+                            <SelectItem value="White">White</SelectItem>
+                            <SelectItem value="Black">Black</SelectItem>
+                            <SelectItem value="Asian">Asian</SelectItem>
+                            <SelectItem value="Latino">Latino</SelectItem>
+                            <SelectItem value="Middle Eastern">Middle Eastern</SelectItem>
+                            <SelectItem value="Indigenous">Indigenous</SelectItem>
+                            <SelectItem value="Mixed">Mixed</SelectItem>
+                            <SelectItem value="Other">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Profile edits are staged in this database until you apply and save the mod.</p>
+                  </TabsContent>
+
+                  <TabsContent value="skills" className="mt-0 space-y-4">
+                    {selectedTalent.type === 'actor' && selectedActingSkills ? (
+                      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                        {ACTING_SKILL_LABELS.map(({ key, label }) => {
+                          const rating = selectedActingSkills[key];
+                          return (
+                            <div key={key} className="space-y-1">
+                              <div className="flex items-center justify-between text-sm">
+                                <Label htmlFor={`acting-skill-${key}`}>{label}</Label>
+                                <span className="tabular-nums">{rating}/100</span>
+                              </div>
+                              <Progress value={rating} aria-label={`${label}: ${rating}`} />
+                              <Input
+                                id={`acting-skill-${key}`}
+                                type="number"
+                                min="0"
+                                max="100"
+                                value={String(rating)}
+                                onChange={(event) => updateTalent(selectedTalent.id, {
+                                  actingSkills: { ...selectedActingSkills, [key]: Math.max(0, Math.min(100, Number(event.target.value) || 0)) },
+                                })}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : selectedTalent.type === 'director' && selectedDirectingSkills ? (
+                      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                        {DIRECTING_SKILL_LABELS.map(({ key, label }) => {
+                          const rating = selectedDirectingSkills[key];
+                          return (
+                            <div key={key} className="space-y-1">
+                              <div className="flex items-center justify-between text-sm">
+                                <Label htmlFor={`directing-skill-${key}`}>{label}</Label>
+                                <span className="tabular-nums">{rating}/100</span>
+                              </div>
+                              <Progress value={rating} aria-label={`${label}: ${rating}`} />
+                              <Input
+                                id={`directing-skill-${key}`}
+                                type="number"
+                                min="0"
+                                max="100"
+                                value={String(rating)}
+                                onChange={(event) => updateTalent(selectedTalent.id, {
+                                  directingSkills: { ...selectedDirectingSkills, [key]: Math.max(0, Math.min(100, Number(event.target.value) || 0)) },
+                                })}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">This profession does not have a dedicated skill-rating profile in the game.</p>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="popularity" className="mt-0 space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-reputation">Industry reputation</Label>
+                        <Input id="talent-profile-reputation" type="number" min="0" max="100" value={String(selectedTalent.reputation)} onChange={(event) => updateTalent(selectedTalent.id, { reputation: Math.max(0, Math.min(100, Number(event.target.value) || 0)) })} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-market">Market value</Label>
+                        <Input id="talent-profile-market" type="number" min="0" value={String(selectedTalent.marketValue)} onChange={(event) => updateTalent(selectedTalent.id, { marketValue: Math.max(0, Number(event.target.value) || 0) })} />
+                      </div>
+                      {selectedTalent.type === 'actor' && (
+                        <div className="space-y-1">
+                          <Label htmlFor="talent-profile-fame">Star fame</Label>
+                          <Input id="talent-profile-fame" type="number" min="0" max="100" value={String(selectedTalent.fame ?? selectedTalent.reputation)} onChange={(event) => updateTalent(selectedTalent.id, { fame: Math.max(0, Math.min(100, Number(event.target.value) || 0)) })} />
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">These values affect talent pricing, interest, and audience draw.</p>
+                  </TabsContent>
+
+                  <TabsContent value="career" className="mt-0 space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-experience">Years of experience</Label>
+                        <Input id="talent-profile-experience" type="number" min="0" value={String(selectedTalent.experience)} onChange={(event) => updateTalent(selectedTalent.id, { experience: Math.max(0, Number(event.target.value) || 0) })} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-start-year">Career start year</Label>
+                        <Input id="talent-profile-start-year" type="number" value={selectedTalent.careerStartYear ?? ''} onChange={(event) => updateTalent(selectedTalent.id, { careerStartYear: event.target.value ? Number(event.target.value) : undefined })} placeholder="Optional" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-stage">Career stage</Label>
+                        <Select value={selectedTalent.careerStage ?? 'unknown'} onValueChange={(value) => updateTalent(selectedTalent.id, { careerStage: value as TalentPerson['careerStage'] })}>
+                          <SelectTrigger id="talent-profile-stage"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="unknown">Unknown</SelectItem>
+                            <SelectItem value="rising">Rising</SelectItem>
+                            <SelectItem value="established">Established</SelectItem>
+                            <SelectItem value="veteran">Veteran</SelectItem>
+                            <SelectItem value="legend">Legend</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-contract">Contract status</Label>
+                        <Select value={selectedTalent.contractStatus} onValueChange={(value) => updateTalent(selectedTalent.id, { contractStatus: value as TalentPerson['contractStatus'] })}>
+                          <SelectTrigger id="talent-profile-contract"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="available">Available</SelectItem>
+                            <SelectItem value="contracted">Contracted</SelectItem>
+                            <SelectItem value="exclusive">Exclusive</SelectItem>
+                            <SelectItem value="retired">Retired</SelectItem>
+                            <SelectItem value="busy">Busy</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-genres">Genres</Label>
+                        <Input id="talent-profile-genres" value={(selectedTalent.genres || []).join(', ')} onChange={(event) => updateTalentGenres(selectedTalent.id, event.target.value)} placeholder="Optional, comma-separated" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-specialties">Specialties</Label>
+                        <Input id="talent-profile-specialties" value={(selectedTalent.specialties || []).join(', ')} onChange={(event) => updateTalentSpecialties(selectedTalent.id, event.target.value)} placeholder="Optional, comma-separated" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-traits">Traits</Label>
+                        <Input id="talent-profile-traits" value={(selectedTalent.traits || []).join(', ')} onChange={(event) => updateTalentTraits(selectedTalent.id, event.target.value)} placeholder="Optional, comma-separated" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="talent-profile-archetype">Archetype</Label>
+                        <Input id="talent-profile-archetype" value={selectedTalent.archetype ?? ''} onChange={(event) => updateTalent(selectedTalent.id, { archetype: event.target.value || undefined })} placeholder="Optional" />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="talent-profile-biography">Biography</Label>
+                      <Textarea id="talent-profile-biography" value={selectedTalent.biography ?? ''} onChange={(event) => updateTalent(selectedTalent.id, { biography: event.target.value || undefined })} placeholder="Optional background for this talent profile" />
+                    </div>
+                  </TabsContent>
+                </div>
+              </Tabs>
+            )}
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
     </>
