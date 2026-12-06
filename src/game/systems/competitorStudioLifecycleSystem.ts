@@ -1,4 +1,4 @@
-import type { GameState, Studio, WorldHistoryEntry } from '@/types/game';
+import type { GameState, Genre, Studio, WorldHistoryEntry } from '@/types/game';
 import { StudioGenerator, STUDIO_PROFILES } from '@/data/StudioGenerator';
 import { stableInt } from '@/utils/stableRandom';
 import { stablePick } from '@/utils/stablePick';
@@ -40,6 +40,35 @@ function closurePriority(s: Studio): number {
   const budScore = Math.max(0, 20_000_000 - bud) / 1_000_000;
 
   return repScore + budScore;
+}
+
+function chooseStrategy(params: {
+  studio: Studio;
+  year: number;
+  seed: string;
+  trendingGenre?: Genre;
+}): NonNullable<Studio['strategy']> {
+  const { studio, year, seed, trendingGenre } = params;
+  const reputation = studio.reputation ?? 50;
+  const budget = studio.budget ?? 0;
+
+  if (year === studio.lastStrategyYear) return studio.strategy || 'volume';
+
+  if (reputation >= 82 && budget >= 60_000_000) {
+    return stableInt(`${seed}|strategy|prestige`, 0, 99) < 65 ? 'prestige' : 'franchise';
+  }
+  if (budget >= 100_000_000) return 'blockbuster';
+  if (budget <= 20_000_000) return 'boutique';
+  if (trendingGenre && (studio.specialties || []).includes(trendingGenre)) return 'volume';
+  return stableInt(`${seed}|strategy|fallback`, 0, 99) < 50 ? 'franchise' : 'boutique';
+}
+
+function chooseMarketPosition(studio: Studio): NonNullable<Studio['marketPosition']> {
+  const reputation = studio.reputation ?? 50;
+  const budget = studio.budget ?? 0;
+  if (reputation >= 78 && budget >= 80_000_000) return 'rising';
+  if (reputation < 32 || budget < 10_000_000) return 'declining';
+  return 'stable';
 }
 
 function spawnStudio(params: {
@@ -141,9 +170,57 @@ export const CompetitorStudioLifecycleSystem: TickSystem = {
 
     let nextStudios = studios;
     let worldHistory = state.worldHistory || [];
+    let changed = false;
+
+    nextStudios = studios.map((studio) => {
+      const seed = `${seedBase}|strategy|${studio.id}`;
+      const nextStrategy = chooseStrategy({
+        studio,
+        year: ctx.year,
+        seed,
+        trendingGenre: state.marketConditions?.trendingGenres?.[0],
+      });
+      const nextPosition = chooseMarketPosition({ ...studio, strategy: nextStrategy });
+
+      if (studio.strategy && studio.strategy !== nextStrategy) {
+        const entry: WorldHistoryEntry = {
+          id: `hist:studio_strategy:${ctx.year}:${studio.id}:${nextStrategy}`,
+          kind: 'studio_milestone',
+          year: ctx.year,
+          week: 1,
+          title: `${studio.name} pivots to ${nextStrategy}`,
+          body: `${studio.name} changed strategy from ${studio.strategy} to ${nextStrategy} for ${ctx.year}.`,
+          entityIds: { studioIds: [studio.id] },
+          importance: nextPosition === 'rising' ? 4 : 3,
+        };
+        worldHistory = pushWorldHistory(worldHistory, entry);
+        ctx.recap.push({
+          type: 'market',
+          title: 'Studio strategy shift',
+          body: `• ${studio.name} pivots to ${nextStrategy}`,
+          severity: 'info',
+        });
+      }
+
+      if (
+        studio.strategy === nextStrategy &&
+        studio.marketPosition === nextPosition &&
+        studio.lastStrategyYear === ctx.year
+      ) {
+        return studio;
+      }
+
+      changed = true;
+      return {
+        ...studio,
+        strategy: nextStrategy,
+        marketPosition: nextPosition,
+        lastStrategyYear: ctx.year,
+      };
+    });
 
     if (exit) {
-      nextStudios = studios.filter((s) => s.id !== exit!.id);
+      nextStudios = nextStudios.filter((s) => s.id !== exit!.id);
 
       const rep = exit.reputation ?? 50;
       const bud = exit.budget ?? 0;
@@ -183,7 +260,18 @@ export const CompetitorStudioLifecycleSystem: TickSystem = {
       });
 
       if (replacement) {
+        const replacementSeed = `${seedBase}|replacement|${replacement.id}`;
+        const replacementStrategy = chooseStrategy({
+          studio: replacement,
+          year: ctx.year,
+          seed: replacementSeed,
+          trendingGenre: state.marketConditions?.trendingGenres?.[0],
+        });
+        replacement.strategy = replacementStrategy;
+        replacement.marketPosition = chooseMarketPosition(replacement);
+        replacement.lastStrategyYear = ctx.year;
         nextStudios = [...nextStudios, replacement];
+        changed = true;
 
         const rep = replacement.reputation ?? 50;
         const bud = replacement.budget ?? 0;
@@ -211,7 +299,7 @@ export const CompetitorStudioLifecycleSystem: TickSystem = {
       }
     }
 
-    if (nextStudios === studios && worldHistory === (state.worldHistory || [])) return state;
+    if (!changed && nextStudios === studios && worldHistory === (state.worldHistory || [])) return state;
 
     return {
       ...state,

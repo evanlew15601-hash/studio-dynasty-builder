@@ -178,6 +178,13 @@ import { StudioIconRenderer as StudioIconRendererLazy } from './StudioIconCustom
 import { SaveLoadDialog } from './SaveLoadDialog';
 import { GameSettingsDialog } from './GameSettingsDialog';
 import { OnlineLeagueSQLDialog } from './OnlineLeagueSQLDialog';
+import {
+  calculateAgencyDealCost,
+  calculatePriorityHoldCost,
+  createPriorityHold,
+  resolveAgencyNegotiation,
+  type AgencyDealTerms,
+} from '@/utils/talentAgencyDeals';
 
 // Ensure AI films have credited talent so awards/filmographies have real people to reference
 
@@ -3583,8 +3590,101 @@ export const StudioMagnateGame: React.FC<StudioMagnateGameProps> = ({
                     studioId={gameState.studio.id}
                     currentWeek={gameState.currentWeek}
                     currentYear={gameState.currentYear}
-                    onNegotiateDeal={(agentId: string, talentId: string, terms: any) => console.log('Negotiating deal:', { agentId, talentId, terms })}
-                    onCreateHold={(hold: any) => console.log('Creating hold:', hold)}
+                    onNegotiateDeal={(agentId: string, talentId: string, rawTerms: any) => {
+                      const agent = gameState.talent.find((talent) => talent.agent?.id === agentId)?.agent;
+                      const talent = gameState.talent.find((person) => person.id === talentId);
+                      if (!agent || !talent) return;
+
+                      const terms: AgencyDealTerms = {
+                        type: rawTerms.type,
+                        commission: agent.commission,
+                        successChance: Number(rawTerms.successChance) || 50,
+                      };
+                      const cost = calculateAgencyDealCost(talent, agent, terms.type);
+
+                      if ((gameState.studio.budget || 0) < cost) {
+                        toast({
+                          title: 'Insufficient budget',
+                          description: `This deal requires ${cost.toLocaleString()}, but the studio only has ${(gameState.studio.budget || 0).toLocaleString()} available.`,
+                          variant: 'destructive',
+                        });
+                        return;
+                      }
+
+                      const roll = stableInt(
+                        `agency:${gameState.studio.id}:${agentId}:${talentId}:${gameState.currentYear}:${gameState.currentWeek}:${terms.type}`,
+                        1,
+                        100,
+                      );
+                      const result = resolveAgencyNegotiation({
+                        talent,
+                        studioId: gameState.studio.id,
+                        terms,
+                        roll,
+                      });
+
+                      updateBudget(-cost);
+                      updateTalent(talentId, {
+                        contractStatus: result.contractStatus,
+                        studioLoyalty: {
+                          ...(talent.studioLoyalty || {}),
+                          [gameState.studio.id]: result.loyalty,
+                        },
+                        studioInterest: {
+                          ...(talent.studioInterest || {}),
+                          [gameState.studio.id]: {
+                            interest: Math.min(100, (talent.studioInterest?.[gameState.studio.id]?.interest ?? 50) + (result.success ? 12 : -5)),
+                            lastContactWeekIndex: gameState.currentYear * 52 + gameState.currentWeek,
+                          },
+                        },
+                      });
+
+                      toast({
+                        title: result.success ? 'Deal accepted' : 'Deal declined',
+                        description: result.success
+                          ? `${talent.name} agreed to a ${terms.type} deal with ${agent.name}.`
+                          : `${talent.name}'s agent declined the ${terms.type} offer.`,
+                        variant: result.success ? 'default' : 'destructive',
+                      });
+                    }}
+                    onCreateHold={(hold: any) => {
+                      const talent = gameState.talent.find((person) => person.id === hold.talentId);
+                      if (!talent) return;
+
+                      const cost = calculatePriorityHoldCost(talent);
+                      if ((gameState.studio.budget || 0) < cost) {
+                        toast({
+                          title: 'Insufficient budget',
+                          description: `A priority hold requires ${cost.toLocaleString()}, but the studio only has ${(gameState.studio.budget || 0).toLocaleString()} available.`,
+                          variant: 'destructive',
+                        });
+                        return;
+                      }
+
+                      const nextHold = createPriorityHold({
+                        talent,
+                        studioId: gameState.studio.id,
+                        currentWeek: gameState.currentWeek,
+                        currentYear: gameState.currentYear,
+                        holdId: nextNumericId('hold', (talent.futureHolds || []).map((item) => item.id)),
+                      });
+                      const existingHolds = talent.futureHolds || [];
+                      if (existingHolds.some((item) => item.talentId === talent.id && item.status === 'pending')) {
+                        toast({
+                          title: 'Hold already active',
+                          description: `${talent.name} already has a pending hold for this studio.`,
+                          variant: 'destructive',
+                        });
+                        return;
+                      }
+
+                      updateBudget(-cost);
+                      updateTalent(talent.id, { futureHolds: [...existingHolds, nextHold] });
+                      toast({
+                        title: 'Priority hold created',
+                        description: `${talent.name} is reserved for weeks ${nextHold.startWeek}-${nextHold.endWeek}.`,
+                      });
+                    }}
                   />
                 </Suspense>
               </TabsContent>

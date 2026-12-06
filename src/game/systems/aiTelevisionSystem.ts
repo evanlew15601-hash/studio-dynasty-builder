@@ -3,6 +3,7 @@ import type { TickSystem } from '../core/types';
 import { TVEpisodeSystem } from '@/game/sim/tvEpisodeSystem';
 import { TVRatingsSystem } from '@/game/sim/tvRatingsSystem';
 import { stableInt } from '@/utils/stableRandom';
+import { getStrategyModifiers } from '@/utils/outerWorldStrategy';
 
 function isTvProject(p: Project): boolean {
   return p.type === 'series' || p.type === 'limited-series';
@@ -17,11 +18,24 @@ function dateForWeek(year: number, week: number): Date {
 }
 
 function buildCompetitorTvProject(studio: Studio, seed: string, week: number, year: number): Project {
+  const strategy = getStrategyModifiers(studio.strategy);
   const genres = (studio.specialties || []) as any[];
-  const genre = genres.length > 0 ? (genres[stableInt(`${seed}|genre`, 0, genres.length - 1)] as any) : ('drama' as any);
+  const preferred = strategy.preferredGenres as any[];
+  const genrePool = genres.length > 0 && stableInt(`${seed}|genreChoice`, 0, 99) < 70
+    ? genres
+    : preferred.length > 0
+      ? preferred
+      : genres;
+  const genre = genrePool.length > 0 ? (genrePool[stableInt(`${seed}|genre`, 0, genrePool.length - 1)] as any) : ('drama' as any);
 
-  const type = stableInt(`${seed}|type`, 0, 99) < 80 ? 'series' : 'limited-series';
-  const episodeCount = type === 'limited-series' ? stableInt(`${seed}|eps`, 4, 8) : stableInt(`${seed}|eps`, 8, 13);
+  const limitedChance = studio.strategy === 'prestige' || studio.strategy === 'boutique' ? 55 : studio.strategy === 'volume' ? 15 : 25;
+  const type = stableInt(`${seed}|type`, 0, 99) < limitedChance ? 'limited-series' : 'series';
+  const baseEpisodeCount = type === 'limited-series'
+    ? stableInt(`${seed}|eps`, 4, 8)
+    : studio.strategy === 'volume'
+      ? stableInt(`${seed}|eps`, 10, 16)
+      : stableInt(`${seed}|eps`, 8, 13);
+  const episodeCount = baseEpisodeCount;
 
   const titleWords = {
     action: ['Strike', 'Rogue', 'Velocity', 'Aftershock'],
@@ -41,11 +55,14 @@ function buildCompetitorTvProject(studio: Studio, seed: string, week: number, ye
   const titlePool = titleWords[genre] || titleWords.drama;
   const title = titlePool[stableInt(`${seed}|title`, 0, titlePool.length - 1)];
 
-  const perEpisodeBudget = Math.max(500_000, Math.floor((studio.budget || 10_000_000) * (0.03 + stableInt(`${seed}|budg`, 0, 60) / 1000)));
+  const perEpisodeBudget = Math.max(
+    500_000,
+    Math.floor((studio.budget || 10_000_000) * (0.03 + stableInt(`${seed}|budg`, 0, 60) / 1000) * strategy.budgetMultiplier),
+  );
   const seasonBudget = perEpisodeBudget * episodeCount;
 
-  const criticsScore = stableInt(`${seed}|critics`, 45, 92);
-  const audienceScore = stableInt(`${seed}|audience`, 45, 95);
+  const criticsScore = Math.max(20, Math.min(100, stableInt(`${seed}|critics`, 45, 92) + strategy.qualityOffset));
+  const audienceScore = Math.max(20, Math.min(100, stableInt(`${seed}|audience`, 45, 95) + strategy.qualityOffset));
 
   const now = dateForWeek(year, week);
 

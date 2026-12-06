@@ -89,6 +89,33 @@ export const TalentAvailabilitySystem: TickSystem = {
       let status = t0.contractStatus;
       let base = t0.contractStatusBase;
       let busyUntil = t0.busyUntilWeek;
+      let holdsChanged = false;
+      const nextHolds = (t0.futureHolds || []).map((hold) => {
+        if (!hold) return hold;
+
+        const startAbs = absWeek(hold.startWeek, hold.year);
+        const endAbs = absWeek(hold.endWeek, hold.year);
+        if (
+          (hold.status === 'pending' || hold.status === 'confirmed') &&
+          endAbs < currentAbs
+        ) {
+          holdsChanged = true;
+          return { ...hold, status: 'expired' as const };
+        }
+        if (
+          (hold.status === 'pending' || hold.status === 'confirmed') &&
+          currentAbs >= startAbs &&
+          currentAbs <= endAbs
+        ) {
+          if (hold.status === 'pending') {
+            holdsChanged = true;
+          }
+          return hold.status === 'pending'
+            ? { ...hold, status: 'confirmed' as const }
+            : hold;
+        }
+        return hold;
+      });
 
       if (status === 'busy' && typeof busyUntil === 'number' && busyUntil <= currentAbs) {
         status = base ?? inferBaseContractStatus(state, t0.id, currentAbs);
@@ -111,13 +138,41 @@ export const TalentAvailabilitySystem: TickSystem = {
         base = undefined;
       }
 
+      for (const hold of nextHolds) {
+        if (!hold) continue;
+        if (hold.status !== 'pending' && hold.status !== 'confirmed') continue;
+
+        const startAbs = absWeek(hold.startWeek, hold.year);
+        const endAbs = absWeek(hold.endWeek, hold.year);
+        if (currentAbs < startAbs || currentAbs > endAbs) continue;
+
+        if (hold.type === 'exclusive') {
+          status = 'exclusive';
+          base = undefined;
+          busyUntil = undefined;
+        } else {
+          if (status !== 'busy') {
+            base = status;
+          }
+          status = 'busy';
+          busyUntil = Math.max(busyUntil ?? 0, endAbs);
+        }
+      }
+
       const statusChanged = status !== t0.contractStatus;
       const baseChanged = base !== t0.contractStatusBase;
       const busyUntilChanged = busyUntil !== t0.busyUntilWeek;
+      const holdsChangedFinal = holdsChanged;
 
-      if (statusChanged || baseChanged || busyUntilChanged) {
+      if (statusChanged || baseChanged || busyUntilChanged || holdsChangedFinal) {
         changed = true;
-        return { ...t0, contractStatus: status, contractStatusBase: base, busyUntilWeek: busyUntil };
+        return {
+          ...t0,
+          contractStatus: status,
+          contractStatusBase: base,
+          busyUntilWeek: busyUntil,
+          futureHolds: nextHolds,
+        };
       }
 
       return t0;

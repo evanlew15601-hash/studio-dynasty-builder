@@ -47,6 +47,26 @@ function makeBaseState(overrides?: Partial<GameState>): GameState {
 }
 
 describe('CompetitorStudioLifecycleSystem', () => {
+  it('assigns persistent competitor strategies and market positions', () => {
+    const competitor: Studio = {
+      id: 'strategist-1',
+      name: 'Strategist Studio',
+      reputation: 85,
+      budget: 120_000_000,
+      founded: 2000,
+      specialties: ['drama'],
+      awards: [],
+    } as any;
+
+    const state = makeBaseState({ competitorStudios: [competitor] });
+    const result = advanceWeek(state, createRng(42), [CompetitorStudioLifecycleSystem]);
+    const next = result.nextState.competitorStudios[0];
+
+    expect(['prestige', 'blockbuster', 'franchise', 'boutique', 'volume']).toContain(next.strategy);
+    expect(['rising', 'stable', 'declining']).toContain(next.marketPosition);
+    expect(next.lastStrategyYear).toBe(result.nextState.currentYear);
+  });
+
   it('can retire a weak competitor and spawn a replacement deterministically', () => {
     const weak: Studio = {
       id: 'weak-1',

@@ -58,6 +58,48 @@ function makeTalent(overrides: Partial<TalentPerson> & Pick<TalentPerson, 'id' |
 }
 
 describe('TalentAvailabilitySystem', () => {
+  it('confirms and expires priority holds across game time', () => {
+    const state = makeBaseState({
+      currentWeek: 10,
+      currentYear: 2024,
+      talent: [
+        makeTalent({
+          id: 't1',
+          name: 'Actor',
+          futureHolds: [
+            {
+              id: 'hold-1',
+              talentId: 't1',
+              studioId: 'studio-1',
+              startWeek: 10,
+              endWeek: 12,
+              year: 2024,
+              type: 'hold',
+              status: 'pending',
+            },
+          ],
+        }),
+      ],
+    });
+
+    const active = TalentAvailabilitySystem.onTick(state, { week: 10, year: 2024, recap: [] } as any);
+    expect(active.talent[0].futureHolds![0].status).toBe('confirmed');
+    expect(active.talent[0].contractStatus).toBe('busy');
+    expect(active.talent[0].contractStatusBase).toBe('available');
+
+    const expired = TalentAvailabilitySystem.onTick(
+      makeBaseState({
+        ...state,
+        currentWeek: 13,
+        talent: active.talent,
+      }),
+      { week: 13, year: 2024, recap: [] } as any,
+    );
+
+    expect(expired.talent[0].futureHolds![0].status).toBe('expired');
+    expect(expired.talent[0].contractStatus).toBe('available');
+  });
+
   it('clears busy status when busyUntilWeek has passed', () => {
     const state = makeBaseState({
       currentWeek: 10,

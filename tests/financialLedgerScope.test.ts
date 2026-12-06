@@ -3,6 +3,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { FinancialEngine } from '@/components/game/FinancialEngine';
 import { setActiveSaveSlotId } from '@/utils/saveLoad';
 import { setActiveModSlot } from '@/utils/moddingStore';
+import { calculateRollingNet } from '@/utils/financialPeriod';
 
 type LocalStorageMock = {
   length: number;
@@ -72,5 +73,16 @@ describe('FinancialEngine ledger storage scoping', () => {
 
     expect(parsed2.transactions.length).toBe(1);
     expect(parsed2.transactions[0].description).toBe('Slot2 revenue');
+  });
+
+  it('calculates a rolling 13-week net without including older or future transactions', () => {
+    const net = calculateRollingNet([
+      { type: 'revenue', amount: 500, week: 38, year: 2025 },
+      { type: 'revenue', amount: 1_000, week: 1, year: 2026 },
+      { type: 'expense', amount: 300, week: 3, year: 2026 },
+      { type: 'revenue', amount: 999, week: 14, year: 2026 },
+    ], 13, 2026, 13);
+
+    expect(net).toBe(700);
   });
 });

@@ -183,6 +183,18 @@ export const CompetitorMonitor: React.FC = () => {
                                 {studio.personality}
                               </div>
                             )}
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {studio.strategy && (
+                                <Badge variant="secondary" className="capitalize">
+                                  {studio.strategy}
+                                </Badge>
+                              )}
+                              {studio.marketPosition && (
+                                <Badge variant="outline" className="capitalize">
+                                  {studio.marketPosition}
+                                </Badge>
+                              )}
+                            </div>
                             {studio.biography && (
                               <div className="text-xs text-muted-foreground mt-1">
                                 {studio.biography.length > 180 ? studio.biography.slice(0, 180) + '…' : studio.biography}

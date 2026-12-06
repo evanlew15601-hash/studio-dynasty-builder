@@ -84,6 +84,43 @@ export const TalentAgencySystem: React.FC<TalentAgencySystemProps> = ({
     <div className="space-y-6">
       <Card>
         <CardHeader>
+          <CardTitle>Studio Holds</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {talent.flatMap((person) =>
+            (person.futureHolds || [])
+              .filter((hold) => hold.studioId === studioId && (hold.status === 'pending' || hold.status === 'confirmed'))
+              .map((hold) => ({
+                hold,
+                person,
+              })),
+          ).length === 0 ? (
+            <div className="text-sm text-muted-foreground">No active studio holds.</div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {talent.flatMap((person) =>
+                (person.futureHolds || [])
+                  .filter((hold) => hold.studioId === studioId && (hold.status === 'pending' || hold.status === 'confirmed'))
+                  .map((hold) => ({ hold, person })),
+              ).map(({ hold, person }) => (
+                <div key={hold.id} className="flex items-center justify-between rounded-md border p-3">
+                  <div>
+                    <div className="font-medium">{person.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      Y{hold.year} W{hold.startWeek}-W{hold.endWeek}
+                    </div>
+                  </div>
+                  <Badge variant={hold.status === 'confirmed' ? 'default' : 'outline'} className="capitalize">
+                    {hold.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Handshake className="h-5 w-5" />
             Talent Agency Network

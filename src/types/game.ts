@@ -130,6 +130,9 @@ export interface Studio {
   awards?: StudioAward[];
   awardsThisYear?: number;
   prestige?: number; // 0-100, separate from reputation
+  strategy?: 'prestige' | 'blockbuster' | 'franchise' | 'boutique' | 'volume';
+  marketPosition?: 'rising' | 'stable' | 'declining';
+  lastStrategyYear?: number;
   // Worldbuilding / lore (player-facing)
   personality?: string;
   businessTendency?: string;

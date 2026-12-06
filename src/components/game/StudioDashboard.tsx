@@ -6,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { FinancialEngine } from './FinancialEngine';
+import { formatMoneyCompact } from '@/utils/money';
+import { calculateRollingNet } from '@/utils/financialPeriod';
 import { 
   BudgetIcon, 
   ReputationIcon, 
@@ -36,6 +39,12 @@ export const StudioDashboard: React.FC<StudioDashboardProps> = () => {
   const activeInFlight = gameState.projects.filter(p => p.status !== 'archived' && p.status !== 'released').length;
   const internalPressure = governance?.internalPressure ?? { board: 0, finance: 0, investors: 0 };
   const externalPressure = governance?.externalPressure ?? { competition: 0, talent: 0, market: 0 };
+  const quarterlyNet = calculateRollingNet(
+    FinancialEngine.exportLedger(),
+    gameState.currentWeek,
+    gameState.currentYear,
+    13,
+  );
 
   const getBestProjectForCasting = (): Project | null => {
     const castingCandidates = activeProjects.filter(p =>
@@ -210,8 +219,10 @@ export const StudioDashboard: React.FC<StudioDashboardProps> = () => {
                   <span className="studio-mono font-medium">{activeProjects.length}</span>
                 </div>
                 <div className="flex justify-between items-center py-2 px-3 rounded-lg bg-gradient-to-r from-success/5 to-success/10 border border-success/20">
-                  <span className="text-sm text-muted-foreground">Quarterly Revenue</span>
-                  <span className="studio-mono font-semibold text-success">+$2.0M</span>
+                  <span className="text-sm text-muted-foreground">Quarterly Net</span>
+                  <span className={`studio-mono font-semibold ${quarterlyNet >= 0 ? 'text-success' : 'text-destructive'}`}>
+                    {quarterlyNet >= 0 ? '+' : ''}{formatMoneyCompact(quarterlyNet)}
+                  </span>
                 </div>
               </div>
             </div>

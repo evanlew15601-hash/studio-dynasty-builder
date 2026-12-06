@@ -1,6 +1,7 @@
 // AI Studio Manager - Handles competitor studio film production
 import type { AIStudioState, AIFilmProject, Studio, TalentCommitment, TalentPerson } from '@/types/game';
 import type { SeededRng } from '@/game/core/rng';
+import { getStrategyModifiers } from '@/utils/outerWorldStrategy';
 
 const emptyState = (): AIStudioState => ({ aiFilms: [], talentCommitments: [], nextFilmId: 1 });
 
@@ -56,12 +57,17 @@ export class AIStudioManager {
     rng: SeededRng
   ): AIFilmProject {
     const genres = ['action', 'drama', 'comedy', 'thriller', 'romance', 'horror', 'sci-fi'];
-    const genre = rng.pick(genres) || 'drama';
+    const strategy = getStrategyModifiers(studio.strategy);
+    const specialtyGenres = (studio.specialties || []).filter((genre) => genres.includes(genre));
+    const genrePool = rng.chance(0.7) && specialtyGenres.length > 0
+      ? specialtyGenres
+      : strategy.preferredGenres.filter((genre) => genres.includes(genre));
+    const genre = rng.pick(genrePool.length > 0 ? genrePool : genres) || 'drama';
 
     // Generate realistic budget based on studio reputation
     const studioRep = studio.reputation || 50;
     const baseBudget = 5000000 + (studioRep / 100) * 45000000; // 5M to 50M
-    const budget = baseBudget + baseBudget * rng.nextFloat(-0.2, 0.2); // ±20% variation
+    const budget = (baseBudget * strategy.budgetMultiplier) + baseBudget * rng.nextFloat(-0.2, 0.2);
 
     const film: AIFilmProject = {
       id: `ai-film-${this.nextFilmId++}`,
@@ -70,22 +76,22 @@ export class AIStudioManager {
       studioName: studio.name,
       script: {
         genre,
-        quality: rng.nextInt(40, 80),
+        quality: Math.max(20, Math.min(100, rng.nextInt(40, 80) + strategy.qualityOffset)),
         budget: Math.floor(budget)
       },
       status: 'development',
       timeline: {
         startWeek: currentWeek,
         startYear: currentYear,
-        productionWeeks: rng.nextInt(8, 16),
+        productionWeeks: Math.max(6, Math.round(rng.nextInt(8, 16) * strategy.productionMultiplier)),
         expectedReleaseWeek: 0, // Will be calculated
         expectedReleaseYear: 0
       },
       cast: [],
       budget: {
         production: Math.floor(budget),
-        marketing: Math.floor(budget * 0.4), // 40% for marketing
-        total: Math.floor(budget * 1.4)
+        marketing: Math.floor(budget * 0.4 * strategy.marketingMultiplier),
+        total: Math.floor(budget * (1 + 0.4 * strategy.marketingMultiplier))
       }
     };
 
