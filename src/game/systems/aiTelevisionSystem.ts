@@ -18,7 +18,7 @@ function dateForWeek(year: number, week: number): Date {
 }
 
 function buildCompetitorTvProject(studio: Studio, seed: string, week: number, year: number): Project {
-  const strategy = getStrategyModifiers(studio.strategy);
+  const strategy = getStrategyModifiers(studio.strategy, studio.marketPosition);
   const genres = (studio.specialties || []) as any[];
   const preferred = strategy.preferredGenres as any[];
   const genrePool = genres.length > 0 && stableInt(`${seed}|genreChoice`, 0, 99) < 70

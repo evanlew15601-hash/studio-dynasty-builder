@@ -56,8 +56,12 @@ export class AIStudioManager {
     availableTalent: TalentPerson[],
     rng: SeededRng
   ): AIFilmProject {
-    const genres = ['action', 'drama', 'comedy', 'thriller', 'romance', 'horror', 'sci-fi'];
-    const strategy = getStrategyModifiers(studio.strategy);
+    const genres = [
+      'action', 'adventure', 'animation', 'biography', 'comedy', 'crime', 'documentary',
+      'drama', 'family', 'fantasy', 'historical', 'horror', 'mystery', 'romance',
+      'sci-fi', 'sports', 'superhero', 'thriller', 'war', 'western',
+    ];
+    const strategy = getStrategyModifiers(studio.strategy, studio.marketPosition);
     const specialtyGenres = (studio.specialties || []).filter((genre) => genres.includes(genre));
     const genrePool = rng.chance(0.7) && specialtyGenres.length > 0
       ? specialtyGenres

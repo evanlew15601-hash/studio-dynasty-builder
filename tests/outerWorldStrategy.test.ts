@@ -21,4 +21,12 @@ describe('outer world studio strategies', () => {
     expect(blockbuster.marketingMultiplier).toBeGreaterThan(1);
     expect(franchise.preferredGenres).toContain('superhero');
   });
+
+  it('lets rising and declining market positions alter budget and quality', () => {
+    const rising = getStrategyModifiers('boutique', 'rising');
+    const declining = getStrategyModifiers('boutique', 'declining');
+
+    expect(rising.budgetMultiplier).toBeGreaterThan(declining.budgetMultiplier);
+    expect(rising.qualityOffset).toBeGreaterThan(declining.qualityOffset);
+  });
 });

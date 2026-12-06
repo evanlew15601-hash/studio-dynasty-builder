@@ -32,7 +32,7 @@ export const CompetitorFilmReleaseSystem: TickSystem = {
     const newReleases: Project[] = [];
 
     for (const s of studios) {
-      const strategy = getStrategyModifiers(s.strategy);
+      const strategy = getStrategyModifiers(s.strategy, s.marketPosition);
       if (!ctx.rng.chance(strategy.releaseChance)) continue;
 
       const profile = sg.getStudioProfile(s.name) || fallback;
