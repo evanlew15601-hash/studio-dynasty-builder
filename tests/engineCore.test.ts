@@ -248,6 +248,29 @@ describe('Mod validation', () => {
     expect(result.errors.length).toBeGreaterThan(0);
   });
 
+  it('reports unsupported patch types and incomplete inserted entities', () => {
+    const result = validateModBundle({
+      version: 1,
+      mods: [{ id: 'm1', name: 'Test', version: '1.0', enabled: true }],
+      patches: [
+        { id: 'p1', modId: 'm1', entityType: 'unknownType', op: 'update', target: 'x', payload: {} },
+        { id: 'p2', modId: 'm1', entityType: 'talent', op: 'insert', payload: { name: 'Missing ID' } },
+      ],
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Patch at index 0: unsupported entity type "unknownType"');
+    expect(result.errors).toContain('Patch at index 1: insert payload for "talent" requires a "id"');
+  });
+
+  it('reports malformed database containers and unsupported versions', () => {
+    const result = validateModBundle({ version: 2, mods: {}, patches: [] });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Unsupported database bundle version "2"');
+    expect(result.errors).toContain('Database "mods" must be an array');
+  });
+
   it('warns about patches referencing unknown mods', () => {
     const result = validateModBundle({
       version: 1,

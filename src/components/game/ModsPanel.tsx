@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
@@ -34,7 +35,8 @@ import { FRANCHISE_ROLE_SETS } from '@/data/RoleDatabase';
 import { PARODY_CHARACTER_NAME_MAP, type ParodyCharacterNameMapEntry } from '@/data/ParodyCharacterNames';
 import { generateInitialTalentPool } from '@/data/WorldGenerator';
 import type { ActingSkills, DirectingSkills, Franchise, Genre, MediaSource, Project, PublicDomainIP, ScriptCharacter, TalentPerson } from '@/types/game';
-import type { ModBundle, ModInfo, ModOp, ModPatch } from '@/types/modding';
+import { MOD_ENTITY_TYPES, type ModBundle, type ModInfo, type ModOp, type ModPatch } from '@/types/modding';
+import { validateModBundle } from '@/game/modding/validation';
 import { useToast } from '@/hooks/use-toast';
 import { applyPatchesByKey, applyPatchesToRecord, getPatchesForEntity, normalizeModBundle } from '@/utils/modding';
 import { parseCsv, toCsv } from '@/utils/csv';
@@ -46,20 +48,7 @@ import {
 import { clearModBundle, getActiveModSlot, getModBundle, listModSlots, saveModBundle, setActiveModSlot } from '@/utils/moddingStore';
 import { DatabaseManagerDialog } from './DatabaseManagerDialog';
 
-const ENTITY_TYPES = [
-  'talent',
-  'franchise',
-  'publicDomainIP',
-  'providerDeal',
-  'franchiseRoleSet',
-  'parodyCharacterNames',
-  'franchiseCharacterDb',
-  'awardShow',
-  'studioProfile',
-  'mediaSource',
-  'mediaHeadlineTemplates',
-  'mediaContentTemplates',
-] as const;
+const ENTITY_TYPES = MOD_ENTITY_TYPES;
 
 const PROJECT_TYPES: Project['type'][] = ['feature', 'series', 'limited-series', 'documentary'];
 
@@ -260,11 +249,19 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [bundle, setBundle] = useState<ModBundle>(() => getModBundle());
   const [raw, setRaw] = useState<string>(() => JSON.stringify(getModBundle(), null, 2));
   const [savedRaw, setSavedRaw] = useState<string>(() => JSON.stringify(getModBundle(), null, 2));
+  const [saveFailure, setSaveFailure] = useState<string | null>(null);
 
   const [activeSlot, setActiveSlot] = useState<string>(() => getActiveModSlot());
   const [dbManagerOpen, setDbManagerOpen] = useState(false);
 
   const isDirty = useMemo(() => raw !== savedRaw, [raw, savedRaw]);
+  const databaseCheck = useMemo(() => {
+    try {
+      return validateModBundle(JSON.parse(raw));
+    } catch {
+      return { valid: false, errors: ['Invalid JSON syntax'], warnings: [] };
+    }
+  }, [raw]);
 
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
@@ -350,6 +347,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const syncFromBundle = (next: ModBundle, markSaved: boolean = false) => {
     setBundle(next);
+    setSaveFailure(null);
     const nextRaw = JSON.stringify(next, null, 2);
     setRaw(nextRaw);
     if (markSaved) setSavedRaw(nextRaw);
@@ -358,6 +356,15 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const parseFromRawOrToast = (): ModBundle | null => {
     try {
       const parsed = JSON.parse(raw);
+      const validation = validateModBundle(parsed);
+      if (!validation.valid) {
+        toast({
+          title: 'Database check failed',
+          description: validation.errors[0] ?? 'Fix the reported database errors before saving.',
+          variant: 'destructive',
+        });
+        return null;
+      }
       return normalizeModBundle(parsed);
     } catch {
       toast({ title: 'Invalid JSON', description: 'Could not parse the mod bundle JSON.', variant: 'destructive' });
@@ -388,6 +395,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   };
 
   const handleSave = () => {
+    setSaveFailure(null);
     const normalized = parseFromRawOrToast();
     if (!normalized) return;
 
@@ -399,9 +407,16 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       return;
     }
 
-    saveModBundle(normalized);
-    syncFromBundle(normalized, true);
-    toast({ title: 'Mods saved', description: `Saved to database "${getActiveModSlot()}".` });
+    try {
+      saveModBundle(normalized);
+      syncFromBundle(normalized, true);
+      toast({ title: 'Mods saved', description: `Saved to database "${getActiveModSlot()}".` });
+    } catch (error) {
+      console.error('Failed to save mod database', error);
+      const message = error instanceof Error ? error.message : 'Storage rejected the write.';
+      setSaveFailure(`Could not save this database: ${message}`);
+      toast({ title: 'Database save failed', description: message, variant: 'destructive' });
+    }
   };
 
   const handleCopyJson = async () => {
@@ -2673,6 +2688,39 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
         <Input ref={importMediaSourceCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportMediaSourcesCsv} />
         <Input ref={importPublicDomainCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportPublicDomainCsv} />
 
+        <Alert variant={databaseCheck.valid ? 'default' : 'destructive'}>
+          <AlertTitle>
+            Database health check: {databaseCheck.valid ? 'Passed' : 'Failed'}
+            {databaseCheck.valid && databaseCheck.warnings.length > 0
+              ? ` (${databaseCheck.warnings.length} warning${databaseCheck.warnings.length === 1 ? '' : 's'})`
+              : ''}
+          </AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>
+              Checks the current draft{isDirty ? ', including unsaved changes' : ''} for valid JSON, bundle structure,
+              supported patch types, and required patch data. A pass cannot guarantee every runtime gameplay issue.
+            </p>
+            {databaseCheck.errors.length > 0 || databaseCheck.warnings.length > 0 ? (
+              <ul className="max-h-40 list-disc space-y-1 overflow-y-auto pl-5">
+                {databaseCheck.errors.map((error, index) => (
+                  <li key={`error-${index}`}>Error: {error}</li>
+                ))}
+                {databaseCheck.warnings.map((warning, index) => (
+                  <li key={`warning-${index}`}>Warning: {warning}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>No structural problems detected.</p>
+            )}
+          </AlertDescription>
+        </Alert>
+        {saveFailure ? (
+          <Alert variant="destructive">
+            <AlertTitle>Database save failed</AlertTitle>
+            <AlertDescription>{saveFailure}</AlertDescription>
+          </Alert>
+        ) : null}
+
         <Tabs defaultValue="database" className="w-full">
           <TabsList>
             <TabsTrigger value="database">Database editor</TabsTrigger>
@@ -4537,7 +4585,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Mod bundle JSON</Label>
-              <Textarea value={raw} onChange={(e) => setRaw(e.target.value)} className="min-h-[420px] font-mono text-xs" />
+              <Textarea
+                value={raw}
+                onChange={(e) => {
+                  setRaw(e.target.value);
+                  setSaveFailure(null);
+                }}
+                className="min-h-[420px] font-mono text-xs"
+              />
             </div>
           </TabsContent>
         </Tabs>

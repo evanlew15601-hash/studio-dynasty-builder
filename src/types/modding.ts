@@ -1,5 +1,20 @@
 export type ModOp = 'insert' | 'update' | 'delete';
 
+export const MOD_ENTITY_TYPES = [
+  'talent',
+  'franchise',
+  'publicDomainIP',
+  'providerDeal',
+  'franchiseRoleSet',
+  'parodyCharacterNames',
+  'franchiseCharacterDb',
+  'awardShow',
+  'studioProfile',
+  'mediaSource',
+  'mediaHeadlineTemplates',
+  'mediaContentTemplates',
+] as const;
+
 export interface ModInfo {
   id: string;
   name: string;
