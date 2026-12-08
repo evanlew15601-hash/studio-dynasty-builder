@@ -6,7 +6,7 @@
  */
 
 import { MOD_ENTITY_TYPES, type ModBundle, type ModInfo, type ModPatch } from '@/types/modding';
-import { normalizeModBundle } from '@/utils/modding';
+import { MOD_API_VERSION, normalizeModBundle } from '@/utils/modding';
 
 const supportedEntityTypes = new Set<string>(MOD_ENTITY_TYPES);
 const recordEntityTypes = new Set([
@@ -15,7 +15,11 @@ const recordEntityTypes = new Set([
   'franchiseCharacterDb',
   'mediaHeadlineTemplates',
   'mediaContentTemplates',
+  'playerCircleDramaConfig',
+  'playerCircleDramaEvent',
+  'playerCircleDramaMedia',
 ]);
+const arrayPayloadEntityTypes = new Set(['franchiseRoleSet']);
 const entityKeyFields: Record<string, string> = {
   talent: 'id',
   franchise: 'id',
@@ -25,6 +29,23 @@ const entityKeyFields: Record<string, string> = {
   studioProfile: 'name',
   mediaSource: 'id',
 };
+const fixedRecordTargets: Record<string, Set<string>> = {
+  playerCircleDramaConfig: new Set(['config']),
+  playerCircleDramaEvent: new Set(['circle:poach', 'circle:feud']),
+  playerCircleDramaMedia: new Set(['circle:poach:pr-spin', 'circle:feud:pr-shield']),
+};
+const dramaConfigRanges: Record<string, [number, number]> = {
+  feudChemistryThreshold: [-100, 100],
+  feudChemistryExplosive: [-100, 100],
+  poachLoyaltyThreshold: [0, 100],
+  poachLoyaltySevere: [0, 100],
+  chanceFeudMax: [0, 1],
+  chancePoachMax: [0, 1],
+};
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
 
 export interface ModValidationResult {
   valid: boolean;
@@ -62,6 +83,20 @@ function validateModInfo(mod: unknown, index: number): { valid: boolean; errors:
   if (typeof m.enabled !== 'boolean') {
     warnings.push(`Mod "${m.id ?? `#${index}`}" is missing "enabled" — defaulted to true`);
   }
+  if (m.apiVersion !== undefined && (!Number.isInteger(m.apiVersion) || m.apiVersion < 1)) {
+    errors.push(`Mod "${m.id ?? `#${index}`}" has an invalid "apiVersion"`);
+  } else if (typeof m.apiVersion === 'number' && m.apiVersion > MOD_API_VERSION) {
+    errors.push(`Mod "${m.id ?? `#${index}`}" requires unsupported mod API version ${m.apiVersion}`);
+  }
+  for (const field of ['dependencies', 'conflicts'] as const) {
+    const values = m[field];
+    if (values !== undefined && (!Array.isArray(values) || values.some((value) => typeof value !== 'string' || !value.trim()))) {
+      errors.push(`Mod "${m.id ?? `#${index}`}" has an invalid "${field}" list`);
+    }
+    if (Array.isArray(values) && typeof m.id === 'string' && values.some((value) => value === m.id)) {
+      errors.push(`Mod "${m.id}" cannot list itself in "${field}"`);
+    }
+  }
   if (m.priority !== undefined && (typeof m.priority !== 'number' || !Number.isFinite(m.priority))) {
     errors.push(`Mod "${m.id ?? `#${index}`}" has an invalid "priority"`);
   }
@@ -93,7 +128,7 @@ function validatePatch(patch: unknown, index: number): { valid: boolean; errors:
   }
   if (typeof p.entityType !== 'string' || !p.entityType.trim()) {
     errors.push(`Patch at index ${index}: missing "entityType"`);
-  } else if (!supportedEntityTypes.has(p.entityType)) {
+  } else if (!supportedEntityTypes.has(p.entityType.trim())) {
     errors.push(`Patch at index ${index}: unsupported entity type "${p.entityType}"`);
   }
   if (!p.op || !['insert', 'update', 'delete'].includes(p.op)) {
@@ -105,14 +140,19 @@ function validatePatch(patch: unknown, index: number): { valid: boolean; errors:
   ) {
     errors.push(`Patch at index ${index}: "${p.op}" requires a "target"`);
   }
+  const knownTargets = fixedRecordTargets[p.entityType ?? ''];
+  if (knownTargets && typeof p.target === 'string' && !knownTargets.has(p.target.trim())) {
+    errors.push(`Patch at index ${index}: unknown target "${p.target}" for "${p.entityType}"`);
+  }
   if (p.op === 'insert' || p.op === 'update') {
     const payload = p.payload;
     const isRecordEntity = recordEntityTypes.has(p.entityType ?? '');
-    const isObjectPayload = !!payload && typeof payload === 'object' && !Array.isArray(payload);
+    const allowsArrayPayload = arrayPayloadEntityTypes.has(p.entityType ?? '');
+    const isObjectPayload = isPlainRecord(payload);
     const isArrayPayload = Array.isArray(payload);
-    if (!isObjectPayload && !(isRecordEntity && isArrayPayload)) {
+    if (!isObjectPayload && !(allowsArrayPayload && isArrayPayload)) {
       errors.push(
-        `Patch at index ${index}: "${p.op}" requires a ${isRecordEntity ? 'valid object or array' : 'valid object'} "payload"`
+        `Patch at index ${index}: "${p.op}" requires a ${allowsArrayPayload ? 'valid object or array' : 'valid object'} "payload"`
       );
     } else if (p.op === 'insert' && !isRecordEntity) {
       const keyField = entityKeyFields[p.entityType ?? ''];
@@ -120,6 +160,30 @@ function validatePatch(patch: unknown, index: number): { valid: boolean; errors:
         const key = (payload as Record<string, unknown>)[keyField];
         if (typeof key !== 'string' || !key.trim()) {
           errors.push(`Patch at index ${index}: insert payload for "${p.entityType}" requires a "${keyField}"`);
+        }
+      }
+    }
+    if (p.entityType === 'playerCircleDramaConfig' && isPlainRecord(payload)) {
+      for (const [key, value] of Object.entries(payload)) {
+        const range = dramaConfigRanges[key];
+        if (!range) {
+          errors.push(`Patch at index ${index}: unknown player-circle drama config field "${key}"`);
+        } else if (typeof value !== 'number' || !Number.isFinite(value) || value < range[0] || value > range[1]) {
+          errors.push(`Patch at index ${index}: "${key}" must be between ${range[0]} and ${range[1]}`);
+        }
+      }
+    }
+    if (p.entityType === 'playerCircleDramaEvent' && isPlainRecord(payload)) {
+      for (const key of ['title', 'description']) {
+        if (key in payload && typeof payload[key] !== 'string') {
+          errors.push(`Patch at index ${index}: player-circle drama event "${key}" must be a string`);
+        }
+      }
+    }
+    if (p.entityType === 'playerCircleDramaMedia' && isPlainRecord(payload)) {
+      for (const key of ['headline', 'content']) {
+        if (key in payload && typeof payload[key] !== 'string') {
+          errors.push(`Patch at index ${index}: player-circle drama media "${key}" must be a string`);
         }
       }
     }
@@ -157,10 +221,19 @@ export function validateModBundle(raw: unknown): ModValidationResult {
   const rawMods: unknown[] = Array.isArray(rawCandidate.mods) ? rawCandidate.mods : [];
   const rawPatches: unknown[] = Array.isArray(rawCandidate.patches) ? rawCandidate.patches : [];
 
+  const rawModIds = new Set<string>();
   for (let i = 0; i < rawMods.length; i++) {
     const result = validateModInfo(rawMods[i], i);
     errors.push(...result.errors);
     warnings.push(...result.warnings);
+    if (rawMods[i] && typeof rawMods[i] === 'object' && !Array.isArray(rawMods[i])) {
+      const id = (rawMods[i] as Partial<ModInfo>).id;
+      if (typeof id === 'string' && id.trim()) {
+        const normalizedId = id.trim();
+        if (rawModIds.has(normalizedId)) warnings.push(`Duplicate mod id "${normalizedId}" — later entry wins`);
+        rawModIds.add(normalizedId);
+      }
+    }
   }
 
   const seenRawPatchIds = new Set<string>();
@@ -205,13 +278,28 @@ export function validateModBundle(raw: unknown): ModValidationResult {
     validPatches.push(bundle.patches[i]);
   }
 
-  // Check for duplicate mod ids
-  const seenIds = new Set<string>();
+  const modById = new Map(bundle.mods.map((mod) => [mod.id, mod]));
+  const activeMods = bundle.mods.filter((mod) => mod.enabled);
   for (const mod of bundle.mods) {
-    if (seenIds.has(mod.id)) {
-      warnings.push(`Duplicate mod id "${mod.id}" — later entry wins`);
+    for (const dependencyId of mod.dependencies ?? []) {
+      const dependency = modById.get(dependencyId);
+      if (!dependency) {
+        warnings.push(`Mod "${mod.id}" depends on missing mod "${dependencyId}"`);
+      } else if (mod.enabled && !dependency.enabled) {
+        warnings.push(`Mod "${mod.id}" depends on disabled mod "${dependencyId}"`);
+      }
     }
-    seenIds.add(mod.id);
+  }
+  const reportedConflicts = new Set<string>();
+  for (const mod of activeMods) {
+    for (const conflictId of mod.conflicts ?? []) {
+      const conflict = modById.get(conflictId);
+      const pair = [mod.id, conflictId].sort().join('\u0000');
+      if (conflict?.enabled && !reportedConflicts.has(pair)) {
+        warnings.push(`Enabled mods "${mod.id}" and "${conflictId}" conflict; higher priority wins`);
+        reportedConflicts.add(pair);
+      }
+    }
   }
 
   const sanitized: ModBundle = {

@@ -43,7 +43,13 @@ Notes:
 
 ## Mods (if enabled)
 
-If you are using mod bundles, keep a backup of your save before changing mods. Some changes can affect existing saves.
+Use the database editor's **Export selected mod** and **Install package** actions to share individual mods without replacing the rest of the active database. **Import database** and **Export database** transfer the complete database.
+
+In the Talent tab, **Import CSV** and **Export CSV** work with the currently filtered talent list. CSV imports merge by talent ID and validate all rows before applying; imported changes remain drafts until saved.
+
+Mods can declare dependencies and conflicts by mod ID. Dependencies load first; missing or disabled dependencies prevent that mod's patches from loading. For declared conflicts, the higher-priority mod wins (mod ID breaks priority ties). The database health check reports compatibility problems and other warnings before you save.
+
+Mod API version 1 is supported. Keep a backup of your save before changing mods; changes to database content can affect existing runs. Imported changes are drafts until you save them.
 
 ## Troubleshooting
 

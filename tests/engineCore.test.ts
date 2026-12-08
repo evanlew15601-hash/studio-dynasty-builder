@@ -6,6 +6,7 @@ import type { TickSystem } from '@/game/core/types';
 import type { GameState } from '@/types/game';
 import { validateSnapshot, migrateSnapshot } from '@/game/persistence/migrations';
 import { validateModBundle } from '@/game/modding/validation';
+import { normalizeModBundle } from '@/utils/modding';
 
 function makeMinimalState(overrides?: Partial<GameState>): GameState {
   return {
@@ -237,6 +238,28 @@ describe('Mod validation', () => {
     expect(result.errors).toHaveLength(0);
   });
 
+  it('normalizes trimmed ids, finite priorities, and duplicate mods', () => {
+    const normalized = normalizeModBundle({
+      version: 1,
+      mods: [
+        { id: ' m1 ', name: 'First', version: '1', enabled: true, priority: 2 },
+        { id: 'm1', name: 'Later', version: '2', enabled: false, priority: Number.POSITIVE_INFINITY },
+      ],
+      patches: [
+        { id: ' p1 ', modId: ' m1 ', entityType: ' providerDeal ', op: 'update', target: ' streamflix ', payload: { averageRate: 100 } },
+      ],
+    });
+
+    expect(normalized.mods).toHaveLength(1);
+    expect(normalized.mods[0]).toMatchObject({ id: 'm1', name: 'Later', version: '2', enabled: false, priority: undefined });
+    expect(normalized.patches[0]).toMatchObject({
+      id: 'p1',
+      modId: 'm1',
+      entityType: 'providerDeal',
+      target: 'streamflix',
+    });
+  });
+
   it('rejects patches with invalid ops', () => {
     const result = validateModBundle({
       version: 1,
@@ -261,6 +284,66 @@ describe('Mod validation', () => {
     expect(result.valid).toBe(false);
     expect(result.errors).toContain('Patch at index 0: unsupported entity type "unknownType"');
     expect(result.errors).toContain('Patch at index 1: insert payload for "talent" requires a "id"');
+  });
+
+  it('accepts the player-circle drama patch types already consumed by the simulation', () => {
+    const result = validateModBundle({
+      version: 1,
+      mods: [{ id: 'drama', name: 'Drama Tweaks', version: '1.0', enabled: true }],
+      patches: [
+        { modId: 'drama', entityType: 'playerCircleDramaConfig', op: 'update', target: 'config', payload: { chanceFeudMax: 0.3 } },
+        { modId: 'drama', entityType: 'playerCircleDramaEvent', op: 'update', target: 'circle:feud', payload: { title: 'Updated feud' } },
+        { modId: 'drama', entityType: 'playerCircleDramaMedia', op: 'update', target: 'circle:poach:pr-spin', payload: { headline: 'Updated headline' } },
+      ],
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.bundle.patches).toHaveLength(3);
+  });
+
+  it('validates drama override targets and tuning ranges', () => {
+    const result = validateModBundle({
+      version: 1,
+      mods: [{ id: 'drama', name: 'Drama Tweaks', version: '1.0', enabled: true }],
+      patches: [
+        { modId: 'drama', entityType: 'playerCircleDramaConfig', op: 'update', target: 'settings', payload: { chanceFeudMax: 1.5 } },
+        { modId: 'drama', entityType: 'playerCircleDramaConfig', op: 'update', target: 'config', payload: [] },
+      ],
+    });
+
+    expect(result.errors).toContain('Patch at index 0: unknown target "settings" for "playerCircleDramaConfig"');
+    expect(result.errors).toContain('Patch at index 0: "chanceFeudMax" must be between 0 and 1');
+    expect(result.errors).toContain('Patch at index 1: "update" requires a valid object "payload"');
+  });
+
+  it('reports invalid mod API metadata and missing dependencies', () => {
+    const result = validateModBundle({
+      version: 1,
+      mods: [
+        { id: 'm1', name: 'Test', version: '1.0', enabled: true, apiVersion: 2, dependencies: ['missing'] },
+      ],
+      patches: [],
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Mod "m1" requires unsupported mod API version 2');
+    expect(result.warnings).toContain('Mod "m1" depends on missing mod "missing"');
+    expect(result.bundle.mods).toHaveLength(0);
+  });
+
+  it('warns about duplicate normalized mod IDs and explicit conflicts', () => {
+    const result = validateModBundle({
+      version: 1,
+      mods: [
+        { id: 'm1', name: 'First', version: '1.0', enabled: true },
+        { id: ' m1 ', name: 'Later', version: '2.0', enabled: true },
+        { id: 'm2', name: 'Conflicting', version: '1.0', enabled: true, conflicts: ['m1'] },
+      ],
+      patches: [],
+    });
+
+    expect(result.warnings).toContain('Duplicate mod id "m1" — later entry wins');
+    expect(result.warnings).toContain('Enabled mods "m2" and "m1" conflict; higher priority wins');
   });
 
   it('reports malformed database containers and unsupported versions', () => {

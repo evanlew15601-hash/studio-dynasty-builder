@@ -3,13 +3,53 @@ import type { ModBundle } from '@/types/modding';
 import { getProviderProfile } from '@/data/ProviderDealsDatabase';
 import { RoleDatabase } from '@/data/RoleDatabase';
 import type { Franchise, GameState, TalentPerson } from '@/types/game';
-import { applyPatchesByKey, getPatchesForEntity } from '@/utils/modding';
+import {
+  applyPatchesByKey,
+  createModPackage,
+  getEnabledModsSorted,
+  getModLoadDiagnostics,
+  getPatchesForEntity,
+  mergeModPackage,
+} from '@/utils/modding';
 
 function makeEmptyMods(): ModBundle {
   return { version: 1, mods: [], patches: [] };
 }
 
 describe('mod patch overlay (Option A)', () => {
+  it('exports one mod and installs it without replacing unrelated mods', () => {
+    const current: ModBundle = {
+      version: 1,
+      mods: [
+        { id: 'existing', name: 'Old package', version: '1.0', enabled: true },
+        { id: 'unrelated', name: 'Keep me', version: '1.0', enabled: true },
+      ],
+      patches: [
+        { id: 'old', modId: 'existing', entityType: 'providerDeal', op: 'update', target: 'streamflix', payload: { averageRate: 1 } },
+        { id: 'unrelated-patch', modId: 'unrelated', entityType: 'providerDeal', op: 'update', target: 'primewave', payload: { averageRate: 2 } },
+      ],
+    };
+    const modPackage: ModBundle = {
+      version: 1,
+      mods: [{ id: 'existing', name: 'Updated package', version: '2.0', enabled: true }],
+      patches: [
+        { id: 'new', modId: 'existing', entityType: 'providerDeal', op: 'update', target: 'streamflix', payload: { averageRate: 3 } },
+      ],
+    };
+
+    expect(createModPackage(current, 'missing')).toBeNull();
+    expect(createModPackage(current, 'existing')).toEqual({
+      version: 1,
+      mods: [current.mods[0]],
+      patches: [current.patches[0]],
+    });
+
+    const installed = mergeModPackage(current, modPackage);
+    expect(installed.mods.map((mod) => mod.id)).toEqual(['unrelated', 'existing']);
+    expect(installed.mods.find((mod) => mod.id === 'existing')?.version).toBe('2.0');
+    expect(installed.patches.map((patch) => patch.id)).toEqual(['unrelated-patch', 'new']);
+  });
+
   it('inserts custom talent and franchise profiles with optional tags left empty', () => {
     const mods: ModBundle = {
       version: 1,
@@ -101,6 +141,41 @@ describe('mod patch overlay (Option A)', () => {
     };
 
     expect(getProviderProfile('streaming', 'streamflix', mods)?.averageRate).toBe(222);
+  });
+
+  it('loads dependencies before dependents and excludes missing dependencies and cycles', () => {
+    const mods: ModBundle = {
+      version: 1,
+      mods: [
+        { id: 'dependent', name: 'Dependent', version: '1', enabled: true, priority: -10, dependencies: ['base'] },
+        { id: 'base', name: 'Base', version: '1', enabled: true, priority: 10 },
+        { id: 'missing-dep', name: 'Missing', version: '1', enabled: true, dependencies: ['not-installed'] },
+        { id: 'cycle-a', name: 'Cycle A', version: '1', enabled: true, dependencies: ['cycle-b'] },
+        { id: 'cycle-b', name: 'Cycle B', version: '1', enabled: true, dependencies: ['cycle-a'] },
+      ],
+      patches: [],
+    };
+
+    expect(getEnabledModsSorted(mods).map((mod) => mod.id)).toEqual(['base', 'dependent']);
+    expect(getModLoadDiagnostics(mods).find(({ mod }) => mod.id === 'missing-dep')).toMatchObject({
+      loaded: false,
+      reason: 'depends on missing mod "not-installed"',
+    });
+    expect(getModLoadDiagnostics(mods).find(({ mod }) => mod.id === 'cycle-a')?.reason).toBe('dependency cycle');
+  });
+
+  it('keeps the higher-priority mod when an explicit conflict is declared', () => {
+    const mods: ModBundle = {
+      version: 1,
+      mods: [
+        { id: 'base', name: 'Base', version: '1', enabled: true, priority: 0 },
+        { id: 'alternate', name: 'Alternate', version: '1', enabled: true, priority: 5, conflicts: ['base'] },
+      ],
+      patches: [],
+    };
+
+    expect(getEnabledModsSorted(mods).map((mod) => mod.id)).toEqual(['alternate']);
+    expect(getModLoadDiagnostics(mods).find(({ mod }) => mod.id === 'base')?.reason).toBe('conflicts with "alternate"');
   });
 
   it('can replace a franchise role set while still getting director + cameo defaults', () => {

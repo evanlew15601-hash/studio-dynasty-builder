@@ -1,6 +1,7 @@
 import type { ModBundle, ModInfo, ModPatch } from '@/types/modding';
 
 export const MOD_BUNDLE_VERSION = 1 as const;
+export const MOD_API_VERSION = 1 as const;
 
 export function createEmptyModBundle(): ModBundle {
   return { version: MOD_BUNDLE_VERSION, mods: [], patches: [] };
@@ -10,35 +11,47 @@ function normalizeModInfo(input: unknown): ModInfo | null {
   if (!input || typeof input !== 'object') return null;
 
   const m = input as Partial<ModInfo>;
-  if (!m.id || typeof m.id !== 'string') return null;
+  if (typeof m.id !== 'string' || !m.id.trim()) return null;
 
-  const id = m.id;
+  const id = m.id.trim();
 
   return {
     id,
     name: typeof m.name === 'string' && m.name.trim() ? m.name : id,
     version: typeof m.version === 'string' && m.version.trim() ? m.version : '1.0.0',
     author: typeof m.author === 'string' && m.author.trim() ? m.author : undefined,
+    description: typeof m.description === 'string' && m.description.trim() ? m.description : undefined,
     enabled: typeof m.enabled === 'boolean' ? m.enabled : true,
-    priority: typeof m.priority === 'number' ? m.priority : undefined,
+    apiVersion: typeof m.apiVersion === 'number' && Number.isInteger(m.apiVersion) ? m.apiVersion : undefined,
+    dependencies: normalizeStringList(m.dependencies),
+    conflicts: normalizeStringList(m.conflicts),
+    priority: typeof m.priority === 'number' && Number.isFinite(m.priority) ? m.priority : undefined,
   };
+}
+
+function normalizeStringList(input: unknown): string[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const values = Array.from(new Set(input
+    .filter((value): value is string => typeof value === 'string' && !!value.trim())
+    .map((value) => value.trim())));
+  return values.length ? values : undefined;
 }
 
 function normalizePatch(input: unknown): Omit<ModPatch, 'id'> & { id?: string } | null {
   if (!input || typeof input !== 'object') return null;
 
   const p = input as Partial<ModPatch>;
-  if (!p.modId || typeof p.modId !== 'string') return null;
-  if (!p.entityType || typeof p.entityType !== 'string') return null;
+  if (typeof p.modId !== 'string' || !p.modId.trim()) return null;
+  if (typeof p.entityType !== 'string' || !p.entityType.trim()) return null;
   if (!p.op || !['insert', 'update', 'delete'].includes(p.op)) return null;
 
-  const target = typeof p.target === 'string' && p.target.trim() ? p.target : undefined;
+  const target = typeof p.target === 'string' && p.target.trim() ? p.target.trim() : undefined;
   if ((p.op === 'update' || p.op === 'delete') && !target) return null;
 
   return {
-    id: typeof p.id === 'string' && p.id.trim() ? p.id : undefined,
-    modId: p.modId,
-    entityType: p.entityType,
+    id: typeof p.id === 'string' && p.id.trim() ? p.id.trim() : undefined,
+    modId: p.modId.trim(),
+    entityType: p.entityType.trim(),
     op: p.op,
     target,
     payload: p.payload,
@@ -57,7 +70,12 @@ export function normalizeModBundle(input: unknown): ModBundle {
   const modsInput = Array.isArray(candidate.mods) ? candidate.mods : [];
   const patchesInput = Array.isArray(candidate.patches) ? candidate.patches : [];
 
-  const mods = modsInput.map(normalizeModInfo).filter((m): m is ModInfo => !!m);
+  const normalizedMods = modsInput.map(normalizeModInfo).filter((m): m is ModInfo => !!m);
+  const modsById = new Map<string, ModInfo>();
+  for (const mod of normalizedMods) {
+    modsById.set(mod.id, mod);
+  }
+  const mods = Array.from(modsById.values());
 
   const usedPatchIds = new Set<string>();
   const patches = patchesInput
@@ -97,11 +115,146 @@ export function normalizeModBundle(input: unknown): ModBundle {
   return { version: MOD_BUNDLE_VERSION, mods, patches };
 }
 
+export function createModPackage(bundle: ModBundle, modId: string): ModBundle | null {
+  const mod = bundle.mods.find((entry) => entry.id === modId);
+  if (!mod) return null;
+
+  return {
+    version: MOD_BUNDLE_VERSION,
+    mods: [mod],
+    patches: bundle.patches.filter((patch) => patch.modId === modId),
+  };
+}
+
+export function mergeModPackage(bundle: ModBundle, modPackage: ModBundle): ModBundle {
+  const packageModIds = new Set(modPackage.mods.map((mod) => mod.id));
+  return normalizeModBundle({
+    version: MOD_BUNDLE_VERSION,
+    mods: [
+      ...bundle.mods.filter((mod) => !packageModIds.has(mod.id)),
+      ...modPackage.mods,
+    ],
+    patches: [
+      ...bundle.patches.filter((patch) => !packageModIds.has(patch.modId)),
+      ...modPackage.patches,
+    ],
+  });
+}
+
+export interface ModLoadDiagnostic {
+  mod: ModInfo;
+  loaded: boolean;
+  reason?: string;
+}
+
+export function getModLoadDiagnostics(bundle: ModBundle): ModLoadDiagnostic[] {
+  const allMods = (bundle.mods || []).filter((mod): mod is ModInfo => !!mod);
+  const compareMods = (a: ModInfo, b: ModInfo) =>
+    (a.priority ?? 0) - (b.priority ?? 0) || a.id.localeCompare(b.id);
+  const enabled = allMods.filter((mod) => mod.enabled).slice().sort(compareMods);
+  const allById = new Map(allMods.map((mod) => [mod.id, mod]));
+  const skippedReasons = new Map<string, string>();
+
+  for (const mod of allMods) {
+    if (!mod.enabled) skippedReasons.set(mod.id, 'disabled');
+  }
+
+  const conflictWinners: ModInfo[] = [];
+  for (const mod of [...enabled].reverse()) {
+    const winner = conflictWinners.find((candidate) =>
+      mod.conflicts?.includes(candidate.id) || candidate.conflicts?.includes(mod.id)
+    );
+    if (winner) {
+      skippedReasons.set(mod.id, `conflicts with "${winner.id}"`);
+    } else {
+      conflictWinners.push(mod);
+    }
+  }
+  const conflictFreeIds = new Set(conflictWinners.map((mod) => mod.id));
+  const candidates = enabled.filter((mod) => conflictFreeIds.has(mod.id));
+  const candidateById = new Map(candidates.map((mod) => [mod.id, mod]));
+  const states = new Map<string, 'visiting' | 'resolved' | 'rejected'>();
+  const accepted = new Set<string>();
+
+  const resolveDependencies = (mod: ModInfo): boolean => {
+    const state = states.get(mod.id);
+    if (state === 'resolved') return true;
+    if (state === 'rejected') return false;
+    if (state === 'visiting') {
+      skippedReasons.set(mod.id, 'dependency cycle');
+      return false;
+    }
+
+    states.set(mod.id, 'visiting');
+    for (const dependencyId of mod.dependencies ?? []) {
+      const dependency = candidateById.get(dependencyId);
+      if (!dependency) {
+        const installedDependency = allById.get(dependencyId);
+        const dependencyReason = skippedReasons.get(dependencyId);
+        const reason = !installedDependency
+          ? 'missing'
+          : !installedDependency.enabled
+            ? 'disabled'
+            : dependencyReason
+              ? `unavailable (${dependencyReason})`
+              : 'unavailable';
+        skippedReasons.set(mod.id, `depends on ${reason} mod "${dependencyId}"`);
+        states.set(mod.id, 'rejected');
+        return false;
+      }
+      if (!resolveDependencies(dependency)) {
+        const dependencyReason = skippedReasons.get(dependencyId);
+        if (!skippedReasons.has(mod.id)) {
+          skippedReasons.set(
+            mod.id,
+            `depends on unavailable mod "${dependencyId}"${dependencyReason ? ` (${dependencyReason})` : ''}`
+          );
+        }
+        states.set(mod.id, 'rejected');
+        return false;
+      }
+    }
+
+    states.set(mod.id, 'resolved');
+    accepted.add(mod.id);
+    return true;
+  };
+
+  for (const mod of candidates) resolveDependencies(mod);
+
+  const ordered: ModInfo[] = [];
+  const emitted = new Set<string>();
+  const emitWithDependencies = (mod: ModInfo): void => {
+    if (emitted.has(mod.id) || !accepted.has(mod.id)) return;
+    for (const dependencyId of mod.dependencies ?? []) {
+      const dependency = candidateById.get(dependencyId);
+      if (dependency) emitWithDependencies(dependency);
+    }
+    emitted.add(mod.id);
+    ordered.push(mod);
+  };
+
+  for (const mod of candidates) emitWithDependencies(mod);
+  const loadedIds = new Set(ordered.map((mod) => mod.id));
+  const toDiagnostic = (mod: ModInfo): ModLoadDiagnostic => ({
+    mod,
+    loaded: loadedIds.has(mod.id),
+    reason: loadedIds.has(mod.id) ? undefined : skippedReasons.get(mod.id) ?? 'not loadable',
+  });
+  return [
+    ...ordered.map(toDiagnostic),
+    ...allMods
+      .filter((mod) => !loadedIds.has(mod.id))
+      .slice()
+      .sort(compareMods)
+      .map(toDiagnostic),
+  ];
+}
+
 export function getEnabledModsSorted(bundle: ModBundle): ModInfo[] {
-  return (bundle.mods || [])
-    .filter((m) => !!m && m.enabled)
-    .slice()
-    .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.id.localeCompare(b.id));
+  return getModLoadDiagnostics(bundle)
+    .filter((diagnostic) => diagnostic.loaded)
+    .map((diagnostic) => diagnostic.mod);
 }
 
 export function getPatchesForEntity(bundle: ModBundle, entityType: string): ModPatch[] {

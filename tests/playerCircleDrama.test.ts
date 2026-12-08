@@ -3,7 +3,11 @@ import type { GameEvent, GameState, Project, Script, TalentPerson } from '@/type
 import type { ModBundle } from '@/types/modding';
 import { createRng } from '@/game/core/rng';
 import { PlayerCircleDramaSystem } from '@/game/systems/playerCircleDramaSystem';
-import { applyPlayerCircleDramaEventMods, getPlayerCircleDramaMediaTemplate } from '@/game/systems/playerCircleDramaModding';
+import {
+  applyPlayerCircleDramaEventMods,
+  getPlayerCircleDramaConfig,
+  getPlayerCircleDramaMediaTemplate,
+} from '@/game/systems/playerCircleDramaModding';
 import { useGameStore } from '@/game/store';
 import { MediaEngine } from '@/components/game/MediaEngine';
 
@@ -207,6 +211,25 @@ describe('PlayerCircleDramaSystem', () => {
 });
 
 describe('player circle drama modding', () => {
+  it('applies modded drama tuning from the database bundle', () => {
+    const mods: ModBundle = {
+      version: 1,
+      mods: [{ id: 'drama', name: 'Drama Tuning', version: '1.0.0', enabled: true }],
+      patches: [
+        {
+          id: 'tuning',
+          modId: 'drama',
+          entityType: 'playerCircleDramaConfig',
+          op: 'update',
+          target: 'config',
+          payload: { chanceFeudMax: 0.4 },
+        },
+      ],
+    };
+
+    expect(getPlayerCircleDramaConfig({ mods }).chanceFeudMax).toBe(0.4);
+  });
+
   it('applies modded event copy with variable interpolation', () => {
     const base: GameEvent = {
       id: 'evt',

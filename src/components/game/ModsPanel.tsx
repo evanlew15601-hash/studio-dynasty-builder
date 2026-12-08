@@ -35,11 +35,22 @@ import { FRANCHISE_ROLE_SETS } from '@/data/RoleDatabase';
 import { PARODY_CHARACTER_NAME_MAP, type ParodyCharacterNameMapEntry } from '@/data/ParodyCharacterNames';
 import { generateInitialTalentPool } from '@/data/WorldGenerator';
 import type { ActingSkills, DirectingSkills, Franchise, Genre, MediaSource, Project, PublicDomainIP, ScriptCharacter, TalentPerson } from '@/types/game';
+import { getPlayerCircleDramaConfig, type PlayerCircleDramaConfig } from '@/game/systems/playerCircleDramaModding';
 import { MOD_ENTITY_TYPES, type ModBundle, type ModInfo, type ModOp, type ModPatch } from '@/types/modding';
 import { validateModBundle } from '@/game/modding/validation';
 import { useToast } from '@/hooks/use-toast';
-import { applyPatchesByKey, applyPatchesToRecord, getPatchesForEntity, normalizeModBundle } from '@/utils/modding';
+import {
+  applyPatchesByKey,
+  applyPatchesToRecord,
+  createModPackage,
+  getModLoadDiagnostics,
+  getPatchesForEntity,
+  mergeModPackage,
+  MOD_API_VERSION,
+  normalizeModBundle,
+} from '@/utils/modding';
 import { parseCsv, toCsv } from '@/utils/csv';
+import { parseTalentCsv, serializeTalentCsv } from '@/utils/talentCsv';
 import {
   ACTING_SKILL_LABELS,
   DIRECTING_SKILL_LABELS,
@@ -53,6 +64,28 @@ const ENTITY_TYPES = MOD_ENTITY_TYPES;
 const PROJECT_TYPES: Project['type'][] = ['feature', 'series', 'limited-series', 'documentary'];
 
 const DEFAULT_MOD_VERSION = '1.0.0';
+const PLAYER_CIRCLE_DRAMA_FIELDS: Array<{
+  key: keyof PlayerCircleDramaConfig;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+}> = [
+  { key: 'feudChemistryThreshold', label: 'Feud chemistry threshold', min: -100, max: 100, step: 1 },
+  { key: 'feudChemistryExplosive', label: 'Explosive feud threshold', min: -100, max: 100, step: 1 },
+  { key: 'poachLoyaltyThreshold', label: 'Poaching loyalty threshold', min: 0, max: 100, step: 1 },
+  { key: 'poachLoyaltySevere', label: 'Severe poaching loyalty threshold', min: 0, max: 100, step: 1 },
+  { key: 'chanceFeudMax', label: 'Maximum feud chance', min: 0, max: 1, step: 0.01 },
+  { key: 'chancePoachMax', label: 'Maximum poaching chance', min: 0, max: 1, step: 0.01 },
+];
+const PLAYER_CIRCLE_DRAMA_EVENTS = [
+  { target: 'circle:poach', label: 'Poaching rumor event' },
+  { target: 'circle:feud', label: 'Production feud event' },
+] as const;
+const PLAYER_CIRCLE_DRAMA_MEDIA = [
+  { target: 'circle:poach:pr-spin', label: 'Poaching PR response' },
+  { target: 'circle:feud:pr-shield', label: 'Feud PR response' },
+] as const;
 
 type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -83,7 +116,7 @@ type TalentEdit = {
 type NameMappingRow = { key: string; value: string };
 
 function makeDefaultMod(id: string): ModInfo {
-  return { id, name: id, version: DEFAULT_MOD_VERSION, enabled: true, priority: 0 };
+  return { id, name: id, version: DEFAULT_MOD_VERSION, enabled: true, apiVersion: MOD_API_VERSION, priority: 0 };
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {
@@ -160,6 +193,20 @@ function pickTalentEdit(t: TalentPerson): TalentEdit {
     careerStartYear: t.careerStartYear,
     archetype: t.archetype,
     biography: t.biography,
+  };
+}
+
+function makeDefaultTalentEdit(id: string, name = 'New Talent'): TalentEdit {
+  return {
+    id,
+    name,
+    type: 'actor',
+    age: 30,
+    experience: 0,
+    reputation: 50,
+    marketValue: 2_000_000,
+    contractStatus: 'available',
+    genres: [],
   };
 }
 
@@ -243,8 +290,10 @@ export interface ModsPanelProps {
 export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = true }) => {
   const { toast } = useToast();
   const importRef = useRef<HTMLInputElement | null>(null);
+  const importPackageRef = useRef<HTMLInputElement | null>(null);
   const importPublicDomainCsvRef = useRef<HTMLInputElement | null>(null);
   const importMediaSourceCsvRef = useRef<HTMLInputElement | null>(null);
+  const importTalentCsvRef = useRef<HTMLInputElement | null>(null);
 
   const [bundle, setBundle] = useState<ModBundle>(() => getModBundle());
   const [raw, setRaw] = useState<string>(() => JSON.stringify(getModBundle(), null, 2));
@@ -262,6 +311,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       return { valid: false, errors: ['Invalid JSON syntax'], warnings: [] };
     }
   }, [raw]);
+  const modLoadPlan = useMemo(
+    () => ('bundle' in databaseCheck ? getModLoadDiagnostics(databaseCheck.bundle) : []),
+    [databaseCheck]
+  );
+  const loadedModCount = useMemo(
+    () => modLoadPlan.filter((diagnostic) => diagnostic.loaded).length,
+    [modLoadPlan]
+  );
 
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
@@ -278,6 +335,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   // Editor
   const [editorModId, setEditorModId] = useState('my-mod');
+  const [dramaNumericDrafts, setDramaNumericDrafts] = useState<Partial<Record<keyof PlayerCircleDramaConfig, string>>>({});
   const [newModId, setNewModId] = useState('');
   const [isEditorDataReady, setIsEditorDataReady] = useState(false);
 
@@ -448,6 +506,101 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     importRef.current?.click();
   };
 
+  const handleInstallPackageClick = () => {
+    importPackageRef.current?.click();
+  };
+
+  const handleInstallPackage: React.ChangeEventHandler<HTMLInputElement> = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const incoming = validateModBundle(JSON.parse(String(reader.result || '')));
+        if (!incoming.valid) {
+          toast({
+            title: 'Package validation failed',
+            description: incoming.errors[0] ?? 'The package is not valid.',
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (incoming.bundle.mods.length === 0) {
+          toast({ title: 'No mods found', description: 'The selected package does not contain any mods.', variant: 'destructive' });
+          return;
+        }
+
+        const current = parseFromRawOrToast();
+        if (!current) return;
+
+        const incomingIds = new Set(incoming.bundle.mods.map((mod) => mod.id));
+        const merged = validateModBundle(mergeModPackage(current, incoming.bundle));
+        if (!merged.valid) {
+          toast({
+            title: 'Package install failed',
+            description: merged.errors[0] ?? 'The package could not be merged into this database.',
+            variant: 'destructive',
+          });
+          return;
+        }
+
+        const replaced = current.mods.filter((mod) => incomingIds.has(mod.id)).map((mod) => mod.id);
+        const warning = merged.warnings[0] ?? incoming.warnings[0];
+        const applyPackage = () => {
+          syncFromBundle(merged.bundle);
+          toast({
+            title: replaced.length ? 'Package updated' : 'Package installed',
+            description: [
+              `${incoming.bundle.mods.length} mod(s) staged in the draft.`,
+              replaced.length ? `Replaced: ${replaced.join(', ')}.` : '',
+              warning ? `Warning: ${warning}` : 'Click Save to persist.',
+            ].filter(Boolean).join(' '),
+          });
+        };
+        if (replaced.length) {
+          openConfirm(
+            {
+              title: 'Update installed mod package?',
+              description: `This replaces ${replaced.join(', ')} and their patches, adds ${incoming.bundle.patches.length} package patch(es), and leaves unrelated mods unchanged. The change remains an unsaved draft.`,
+              actionLabel: 'Update package',
+              destructive: true,
+            },
+            applyPackage
+          );
+        } else {
+          applyPackage();
+        }
+      } catch {
+        toast({ title: 'Package install failed', description: 'The selected file is not valid JSON.', variant: 'destructive' });
+      } finally {
+        e.target.value = '';
+      }
+    };
+    reader.onerror = () => {
+      toast({ title: 'Package install failed', description: 'Could not read the selected file.', variant: 'destructive' });
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  };
+
+  const handleExportSelectedMod = () => {
+    const current = parseFromRawOrToast();
+    if (!current) return;
+
+    const modId = editorModId.trim();
+    const modPackage = createModPackage(current, modId);
+    if (!modPackage) {
+      toast({ title: 'No mod selected', description: 'Select or create a mod before exporting a package.', variant: 'destructive' });
+      return;
+    }
+
+    const packageJson = JSON.stringify(modPackage, null, 2);
+    const safeId = modId.replace(/[^A-Za-z0-9._-]/g, '-');
+    downloadTextFile(`mod-${safeId}.json`, packageJson, 'application/json');
+    toast({ title: 'Package exported', description: `Exported "${modId}" as a portable JSON package.` });
+  };
+
   const handleImportFile: React.ChangeEventHandler<HTMLInputElement> = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -457,9 +610,24 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       const text = String(reader.result || '');
       try {
         const parsed = JSON.parse(text);
-        const normalized = normalizeModBundle(parsed);
-        syncFromBundle(normalized);
-        toast({ title: 'Imported', description: 'Imported mod bundle JSON. Click Save to persist.' });
+        const validation = validateModBundle(parsed);
+        if (!validation.valid) {
+          setRaw(JSON.stringify(parsed, null, 2));
+          toast({
+            title: 'Imported with validation errors',
+            description: validation.errors[0] ?? 'Review the database health check before saving.',
+            variant: 'destructive',
+          });
+          e.target.value = '';
+          return;
+        }
+
+        syncFromBundle(validation.bundle);
+        const warning = validation.warnings[0];
+        toast({
+          title: warning ? 'Imported with warnings' : 'Imported',
+          description: warning ?? 'Imported mod bundle JSON. Click Save to persist.',
+        });
       } catch {
         setRaw(text);
         toast({
@@ -469,6 +637,10 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
         });
       }
 
+      e.target.value = '';
+    };
+    reader.onerror = () => {
+      toast({ title: 'Import failed', description: 'Could not read the selected file.', variant: 'destructive' });
       e.target.value = '';
     };
     reader.readAsText(file);
@@ -537,6 +709,92 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       patches: (bundle.patches || []).filter((p) => p.modId === modId),
     } as ModBundle;
   }, [bundle.mods, bundle.patches, editorModId]);
+
+  const selectedDramaConfig = useMemo(
+    () => getPlayerCircleDramaConfig({ mods: editorBundle }),
+    [editorBundle]
+  );
+
+  useEffect(() => {
+    setDramaNumericDrafts({});
+  }, [editorModId]);
+
+  const updateDramaConfig = (field: keyof PlayerCircleDramaConfig, value: number) => {
+    const modId = editorModId.trim();
+    if (!modId) return;
+
+    const existing = bundle.patches.find(
+      (patch) => patch.modId === modId && patch.entityType === 'playerCircleDramaConfig' && patch.target === 'config'
+    );
+    const previousPayload =
+      existing?.payload && typeof existing.payload === 'object' && !Array.isArray(existing.payload)
+        ? existing.payload as Record<string, unknown>
+        : {};
+    const patch: ModPatch = {
+      id: existing?.id ?? `${modId}:playerCircleDramaConfig:config`,
+      modId,
+      entityType: 'playerCircleDramaConfig',
+      op: 'update',
+      target: 'config',
+      payload: { ...previousPayload, [field]: value },
+    };
+
+    syncFromBundle(upsertPatch(ensureMod(bundle, modId), patch));
+    setDramaNumericDrafts((previous) => {
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const updateDramaTextOverride = (
+    entityType: 'playerCircleDramaEvent' | 'playerCircleDramaMedia',
+    target: string,
+    field: 'title' | 'description' | 'headline' | 'content',
+    value: string
+  ) => {
+    const modId = editorModId.trim();
+    if (!modId) return;
+
+    const existing = bundle.patches.find(
+      (patch) => patch.modId === modId && patch.entityType === entityType && patch.target === target
+    );
+    const previousPayload =
+      existing?.payload && typeof existing.payload === 'object' && !Array.isArray(existing.payload)
+        ? existing.payload as Record<string, unknown>
+        : {};
+    const payload = { ...previousPayload };
+    if (value.trim()) payload[field] = value;
+    else delete payload[field];
+
+    if (Object.keys(payload).length === 0) {
+      if (existing) syncFromBundle(removePatch(bundle, existing.id));
+      return;
+    }
+
+    const patch: ModPatch = {
+      id: existing?.id ?? `${modId}:${entityType}:${target}`,
+      modId,
+      entityType,
+      op: 'update',
+      target,
+      payload,
+    };
+    syncFromBundle(upsertPatch(ensureMod(bundle, modId), patch));
+  };
+
+  const getDramaTextOverride = (
+    entityType: 'playerCircleDramaEvent' | 'playerCircleDramaMedia',
+    target: string,
+    field: string
+  ): string => {
+    const patch = [...bundle.patches].reverse().find(
+      (entry) => entry.modId === editorModId && entry.entityType === entityType && entry.target === target
+    );
+    if (!patch?.payload || typeof patch.payload !== 'object' || Array.isArray(patch.payload)) return '';
+    const value = (patch.payload as Record<string, unknown>)[field];
+    return typeof value === 'string' ? value : '';
+  };
 
   const providerPatchKey = useMemo(() => patchKeyFor(bundle, editorModId, 'providerDeal'), [bundle, editorModId]);
   const publicDomainPatchKey = useMemo(() => patchKeyFor(bundle, editorModId, 'publicDomainIP'), [bundle, editorModId]);
@@ -923,17 +1181,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     const id = `custom:talent:${Date.now()}`;
     setTalentEdits((prev) => ({
       ...prev,
-      [id]: {
-        id,
-        name: 'New Talent',
-        type: 'actor',
-        age: 30,
-        experience: 0,
-        reputation: 50,
-        marketValue: 2_000_000,
-        contractStatus: 'available',
-        genres: [],
-      },
+      [id]: makeDefaultTalentEdit(id),
     }));
     setSelectedTalentId(id);
     setTalentProfileSection('profile');
@@ -2233,6 +2481,61 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     ? selectedTalent.directingSkills ?? buildTalentSkills('director', selectedTalent, selectedTalent.id)
     : null;
 
+  const handleExportTalentCsv = () => {
+    try {
+      downloadTextFile(`talent-${activeSlot}.csv`, serializeTalentCsv(filteredTalent), 'text/csv');
+    } catch (error) {
+      console.error('Failed to export talent CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export talent CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportTalentCsvClick = () => {
+    importTalentCsvRef.current?.click();
+  };
+
+  const handleImportTalentCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseTalentCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Talent CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.updates.length) {
+          toast({ title: 'No talent rows found', description: 'The CSV has headers but no profile rows.', variant: 'destructive' });
+          return;
+        }
+
+        setTalentEdits((previous) => {
+          const next = { ...previous };
+          for (const update of result.updates) {
+            const base = baseTalentById.get(update.id);
+            const existing = next[update.id] ??
+              (base ? pickTalentEdit(base) : makeDefaultTalentEdit(update.id, update.name || 'Imported Talent'));
+            next[update.id] = stripUndefined({ ...existing, ...update });
+          }
+          return next;
+        });
+        toast({
+          title: 'Imported',
+          description: `Merged ${result.updates.length} talent profile(s). Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import talent CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
   const filteredFranchises = useMemo(() => {
     const q = franchiseSearch.trim().toLowerCase();
     const franchises = Object.values(franchiseEdits).sort((a, b) => a.title.localeCompare(b.title));
@@ -2685,6 +2988,8 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
       <CardContent className="space-y-4">
         <Input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportFile} />
+        <Input ref={importPackageRef} type="file" accept="application/json,.json" className="hidden" onChange={handleInstallPackage} />
+        <Input ref={importTalentCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportTalentCsv} />
         <Input ref={importMediaSourceCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportMediaSourcesCsv} />
         <Input ref={importPublicDomainCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportPublicDomainCsv} />
 
@@ -2700,6 +3005,26 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
               Checks the current draft{isDirty ? ', including unsaved changes' : ''} for valid JSON, bundle structure,
               supported patch types, and required patch data. A pass cannot guarantee every runtime gameplay issue.
             </p>
+            {modLoadPlan.length > 0 ? (
+              <details className="rounded border border-border/60 p-2">
+                <summary className="cursor-pointer font-medium">
+                  Mod load plan: {loadedModCount} of {modLoadPlan.length} loaded
+                </summary>
+                <ol className="mt-2 list-decimal space-y-1 pl-5">
+                  {modLoadPlan.map((diagnostic) => (
+                    <li key={diagnostic.mod.id}>
+                      <span className="font-medium">{diagnostic.mod.name}</span>
+                      <span className="ml-2 font-mono text-xs">({diagnostic.mod.id})</span>
+                      {diagnostic.loaded ? (
+                        <span className="ml-2 text-xs text-muted-foreground">loaded</span>
+                      ) : (
+                        <span className="ml-2 text-xs text-destructive">{diagnostic.reason}</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : null}
             {databaseCheck.errors.length > 0 || databaseCheck.warnings.length > 0 ? (
               <ul className="max-h-40 list-disc space-y-1 overflow-y-auto pl-5">
                 {databaseCheck.errors.map((error, index) => (
@@ -2792,9 +3117,54 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                 />
               </div>
 
-              <div className="space-y-1 lg:col-span-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Mod API version</Label>
+                <Input
+                  value={String(selectedMod?.apiVersion ?? MOD_API_VERSION)}
+                  onChange={(e) => handleUpdateMod({ apiVersion: Number(e.target.value) || MOD_API_VERSION })}
+                  type="number"
+                  min={1}
+                  max={MOD_API_VERSION}
+                  step={1}
+                />
+              </div>
+
+              <div className="space-y-1 lg:col-span-2">
                 <Label className="text-xs text-muted-foreground">Author</Label>
                 <Input value={selectedMod?.author ?? ''} onChange={(e) => handleUpdateMod({ author: e.target.value || undefined })} />
+              </div>
+
+              <div className="space-y-1 lg:col-span-4">
+                <Label className="text-xs text-muted-foreground">Description</Label>
+                <Textarea
+                  value={selectedMod?.description ?? ''}
+                  onChange={(e) => handleUpdateMod({ description: e.target.value || undefined })}
+                  rows={2}
+                />
+              </div>
+
+              <div className="space-y-1 lg:col-span-2">
+                <Label className="text-xs text-muted-foreground">Dependencies (mod IDs, comma-separated)</Label>
+                <Input
+                  value={(selectedMod?.dependencies ?? []).join(', ')}
+                  onChange={(e) => {
+                    const dependencies = Array.from(new Set(e.target.value.split(',').map((id) => id.trim()).filter(Boolean)));
+                    handleUpdateMod({ dependencies: dependencies.length ? dependencies : undefined });
+                  }}
+                  placeholder="base-content, character-pack"
+                />
+              </div>
+
+              <div className="space-y-1 lg:col-span-2">
+                <Label className="text-xs text-muted-foreground">Conflicts (mod IDs, comma-separated)</Label>
+                <Input
+                  value={(selectedMod?.conflicts ?? []).join(', ')}
+                  onChange={(e) => {
+                    const conflicts = Array.from(new Set(e.target.value.split(',').map((id) => id.trim()).filter(Boolean)));
+                    handleUpdateMod({ conflicts: conflicts.length ? conflicts : undefined });
+                  }}
+                  placeholder="alternate-overhaul"
+                />
               </div>
             </div>
 
@@ -2816,6 +3186,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                 <TabsTrigger value="mediaSources">Media Sources</TabsTrigger>
                 <TabsTrigger value="mediaTemplates">Media Templates</TabsTrigger>
                 <TabsTrigger value="parodyNames">Parody Names</TabsTrigger>
+                <TabsTrigger value="playerCircleDrama">Circle Drama</TabsTrigger>
               </TabsList>
 
               <TabsContent value="providerDeals" className="space-y-3">
@@ -3514,10 +3885,19 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     Talent: <span className="font-medium text-foreground">{changedTalentCount}</span> changed
                   </div>
                   <div className="flex gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportTalentCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportTalentCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
                     <Button size="sm" variant="outline" onClick={addTalentProfile} disabled={!isEditorDataReady}>Add talent</Button>
                     <Button size="sm" onClick={applyTalentEdits} disabled={!isEditorDataReady}>Apply changes</Button>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  CSV list fields use <code>|</code> as a separator. Imports merge by talent ID and validate all rows before applying.
+                </p>
 
                 <div className="flex items-center gap-2">
                   <Input value={talentSearch} onChange={(e) => setTalentSearch(e.target.value)} placeholder="Search talent..." />
@@ -4505,6 +4885,147 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                   Tip: deleting a row generates a patch payload that sets the key to <code>null</code> so deep-merge patching can remove it.
                 </p>
               </TabsContent>
+
+              <TabsContent value="playerCircleDrama" className="space-y-5">
+                <Alert>
+                  <AlertTitle>Player-circle event tuning</AlertTitle>
+                  <AlertDescription>
+                    Numeric values are range-checked. Leave text overrides blank to keep the built-in event or media copy.
+                  </AlertDescription>
+                </Alert>
+
+                <section className="space-y-3">
+                  <h3 className="font-semibold">Drama tuning</h3>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {PLAYER_CIRCLE_DRAMA_FIELDS.map((field) => (
+                      <div className="space-y-1" key={field.key}>
+                        <Label htmlFor={`drama-${field.key}`}>{field.label}</Label>
+                        <Input
+                          id={`drama-${field.key}`}
+                          type="number"
+                          min={field.min}
+                          max={field.max}
+                          step={field.step}
+                          value={dramaNumericDrafts[field.key] ?? String(selectedDramaConfig[field.key])}
+                          onChange={(event) => setDramaNumericDrafts((previous) => ({
+                            ...previous,
+                            [field.key]: event.target.value,
+                          }))}
+                          onBlur={(event) => {
+                            const rawValue = event.currentTarget.value;
+                            const value = Number(rawValue);
+                            if (!rawValue.trim() || !Number.isFinite(value) || value < field.min || value > field.max) {
+                              setDramaNumericDrafts((previous) => {
+                                const next = { ...previous };
+                                delete next[field.key];
+                                return next;
+                              });
+                              toast({
+                                title: 'Invalid drama tuning value',
+                                description: `${field.label} must be between ${field.min} and ${field.max}.`,
+                                variant: 'destructive',
+                              });
+                              return;
+                            }
+                            if (value === selectedDramaConfig[field.key]) {
+                              setDramaNumericDrafts((previous) => {
+                                const next = { ...previous };
+                                delete next[field.key];
+                                return next;
+                              });
+                              return;
+                            }
+                            updateDramaConfig(field.key, value);
+                          }}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Range: {field.min} to {field.max}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="space-y-3">
+                  <h3 className="font-semibold">Event copy overrides</h3>
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {PLAYER_CIRCLE_DRAMA_EVENTS.map((event) => (
+                      <div className="space-y-2 rounded-md border p-3" key={event.target}>
+                        <h4 className="text-sm font-medium">{event.label}</h4>
+                        <div className="space-y-1">
+                          <Label htmlFor={`drama-event-title-${event.target}`}>Title override</Label>
+                          <Input
+                            id={`drama-event-title-${event.target}`}
+                            value={getDramaTextOverride('playerCircleDramaEvent', event.target, 'title')}
+                            onChange={(inputEvent) => updateDramaTextOverride(
+                              'playerCircleDramaEvent',
+                              event.target,
+                              'title',
+                              inputEvent.target.value
+                            )}
+                            placeholder="Use the built-in title"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor={`drama-event-description-${event.target}`}>Description override</Label>
+                          <Textarea
+                            id={`drama-event-description-${event.target}`}
+                            rows={3}
+                            value={getDramaTextOverride('playerCircleDramaEvent', event.target, 'description')}
+                            onChange={(inputEvent) => updateDramaTextOverride(
+                              'playerCircleDramaEvent',
+                              event.target,
+                              'description',
+                              inputEvent.target.value
+                            )}
+                            placeholder="Use the built-in description"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="space-y-3">
+                  <h3 className="font-semibold">Media template overrides</h3>
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {PLAYER_CIRCLE_DRAMA_MEDIA.map((template) => (
+                      <div className="space-y-2 rounded-md border p-3" key={template.target}>
+                        <h4 className="text-sm font-medium">{template.label}</h4>
+                        <div className="space-y-1">
+                          <Label htmlFor={`drama-media-headline-${template.target}`}>Headline override</Label>
+                          <Input
+                            id={`drama-media-headline-${template.target}`}
+                            value={getDramaTextOverride('playerCircleDramaMedia', template.target, 'headline')}
+                            onChange={(inputEvent) => updateDramaTextOverride(
+                              'playerCircleDramaMedia',
+                              template.target,
+                              'headline',
+                              inputEvent.target.value
+                            )}
+                            placeholder="Use the built-in headline"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor={`drama-media-content-${template.target}`}>Content override</Label>
+                          <Textarea
+                            id={`drama-media-content-${template.target}`}
+                            rows={3}
+                            value={getDramaTextOverride('playerCircleDramaMedia', template.target, 'content')}
+                            onChange={(inputEvent) => updateDramaTextOverride(
+                              'playerCircleDramaMedia',
+                              template.target,
+                              'content',
+                              inputEvent.target.value
+                            )}
+                            placeholder="Use the built-in content"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </TabsContent>
             </Tabs>
           </TabsContent>
 
@@ -4554,10 +5075,16 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                 <div className="flex-1" />
 
                 <Button size="sm" variant="secondary" onClick={handleImportClick}>
-                  Import
+                  Import database
                 </Button>
                 <Button size="sm" variant="secondary" onClick={handleDownloadJson}>
-                  Download
+                  Export database
+                </Button>
+                <Button size="sm" variant="secondary" onClick={handleInstallPackageClick}>
+                  Install package
+                </Button>
+                <Button size="sm" variant="secondary" onClick={handleExportSelectedMod}>
+                  Export selected mod
                 </Button>
                 <Button size="sm" variant="secondary" onClick={handleCopyJson}>
                   Copy JSON

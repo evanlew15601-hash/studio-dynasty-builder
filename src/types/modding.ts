@@ -13,6 +13,9 @@ export const MOD_ENTITY_TYPES = [
   'mediaSource',
   'mediaHeadlineTemplates',
   'mediaContentTemplates',
+  'playerCircleDramaConfig',
+  'playerCircleDramaEvent',
+  'playerCircleDramaMedia',
 ] as const;
 
 export interface ModInfo {
@@ -20,7 +23,11 @@ export interface ModInfo {
   name: string;
   version: string;
   author?: string;
+  description?: string;
   enabled: boolean;
+  apiVersion?: number;
+  dependencies?: string[];
+  conflicts?: string[];
   /**
    * Higher priority mods are applied later (they win conflicts).
    * Defaults to 0.
