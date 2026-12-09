@@ -22,7 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PROVIDER_DEALS, type DealKind, type ProviderDealProfile, type ProviderId } from '@/data/ProviderDealsDatabase';
 import { PublicDomainGenerator } from '@/data/PublicDomainGenerator';
 import { getWorldFranchiseCatalog } from '@/data/FranchiseCatalog';
@@ -43,6 +43,7 @@ import {
   applyPatchesByKey,
   applyPatchesToRecord,
   createModPackage,
+  hasRealWorldFilmMod,
   getModLoadDiagnostics,
   getPatchesForEntity,
   mergeModPackage,
@@ -75,7 +76,16 @@ import {
   DIRECTING_SKILL_LABELS,
   buildTalentSkills,
 } from '@/utils/talentSkills';
-import { clearModBundle, getActiveModSlot, getModBundle, getModSlotLabel, listModSlots, saveModBundle, setActiveModSlot } from '@/utils/moddingStore';
+import {
+  clearModBundle,
+  getBuiltInRealWorldFilmBundle,
+  getActiveModSlot,
+  getModBundle,
+  getModSlotLabel,
+  listModSlots,
+  saveModBundle,
+  setActiveModSlot,
+} from '@/utils/moddingStore';
 import { DatabaseManagerDialog } from './DatabaseManagerDialog';
 
 const ENTITY_TYPES = MOD_ENTITY_TYPES;
@@ -252,6 +262,39 @@ function splitCsv(value: string): string[] {
     .filter(Boolean);
 }
 
+function isFranchiseRecord(value: unknown, expectedId: string): value is Franchise {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const franchise = value as Record<string, unknown>;
+  return franchise.id === expectedId
+    && typeof franchise.title === 'string'
+    && typeof franchise.originDate === 'string'
+    && typeof franchise.creatorStudioId === 'string'
+    && Array.isArray(franchise.genre)
+    && franchise.genre.every((genre) => typeof genre === 'string')
+    && ['dark', 'light', 'pulpy', 'serious', 'comedic', 'epic'].includes(String(franchise.tone))
+    && Array.isArray(franchise.entries)
+    && franchise.entries.every((entry) => typeof entry === 'string')
+    && ['active', 'dormant', 'rebooted', 'retired'].includes(String(franchise.status))
+    && Array.isArray(franchise.franchiseTags)
+    && franchise.franchiseTags.every((tag) => typeof tag === 'string')
+    && typeof franchise.culturalWeight === 'number'
+    && Number.isFinite(franchise.culturalWeight)
+    && typeof franchise.cost === 'number'
+    && Number.isFinite(franchise.cost);
+}
+
+function getPatchedArrayBase<T>(
+  bundle: ModBundle,
+  entityType: string,
+  getKey: (entry: T) => string
+): T[] {
+  return applyPatchesByKey<T>([], getPatchesForEntity(bundle, entityType), getKey);
+}
+
+function getPatchedRecordBase<T>(bundle: ModBundle, entityType: string): Record<string, T> {
+  return applyPatchesToRecord<T>({}, getPatchesForEntity(bundle, entityType));
+}
+
 function splitListCell(value: string): string[] {
   const v = value.trim();
   if (!v) return [];
@@ -362,6 +405,8 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     () => modLoadPlan.filter((diagnostic) => diagnostic.loaded).length,
     [modLoadPlan]
   );
+  const usesRealWorldBaseline = hasRealWorldFilmMod(bundle);
+  const builtInRealWorldBundle = getBuiltInRealWorldFilmBundle();
 
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
@@ -383,33 +428,83 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [isEditorDataReady, setIsEditorDataReady] = useState(false);
 
   const basePublicDomainIPs = useMemo(() => PublicDomainGenerator.getBasePublicDomainIPs(20), []);
-  const baseFranchises = useMemo(() => getWorldFranchiseCatalog(999), []);
+  const baseProviderDeals = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedArrayBase<ProviderDealProfile>(builtInRealWorldBundle, 'providerDeal', (provider) => provider.id)
+      : PROVIDER_DEALS,
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
+  const baseFranchises = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedArrayBase<Franchise>(builtInRealWorldBundle, 'franchise', (franchise) => franchise.id)
+      : getWorldFranchiseCatalog(999),
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
   const baseCoreTalent = useMemo(() => {
+    if (usesRealWorldBaseline) {
+      return getPatchedArrayBase<TalentPerson>(builtInRealWorldBundle, 'talent', (talent) => talent.id);
+    }
+
     const all = generateInitialTalentPool({ currentYear: 2024, actorCount: 0, directorCount: 0 });
     return all.filter((t) => t.id.startsWith('core:'));
-  }, []);
-  const baseMediaSources = useMemo(() => MediaSourceGenerator.getBaseMediaSources(), []);
+  }, [usesRealWorldBaseline, builtInRealWorldBundle]);
+  const baseStudioProfiles = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedArrayBase<StudioProfile>(builtInRealWorldBundle, 'studioProfile', (studio) => studio.name)
+      : STUDIO_PROFILES,
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
+  const baseAwardShows = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedArrayBase<AwardShowDefinition>(builtInRealWorldBundle, 'awardShow', (show) => show.id)
+      : AWARD_SHOWS,
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
+  const baseMediaSources = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedArrayBase<MediaSource>(builtInRealWorldBundle, 'mediaSource', (source) => source.id)
+      : MediaSourceGenerator.getBaseMediaSources(),
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
+  const baseFranchiseRoleSets = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedRecordBase<ScriptCharacter[]>(builtInRealWorldBundle, 'franchiseRoleSet')
+      : FRANCHISE_ROLE_SETS,
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
+  const baseFranchiseCharacterDb = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedRecordBase<FranchiseCharacterDef[]>(builtInRealWorldBundle, 'franchiseCharacterDb')
+      : FRANCHISE_CHARACTER_DB,
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
+  const baseParodyCharacterNameMap = useMemo(
+    () => usesRealWorldBaseline
+      ? getPatchedRecordBase<ParodyCharacterNameMapEntry>(builtInRealWorldBundle, 'parodyCharacterNames')
+      : PARODY_CHARACTER_NAME_MAP,
+    [usesRealWorldBaseline, builtInRealWorldBundle]
+  );
   const baseMediaHeadlineTemplates = useMemo(() => MediaContentGenerator.getBaseHeadlineTemplates(), []);
   const baseMediaContentTemplates = useMemo(() => MediaContentGenerator.getBaseContentTemplates(), []);
 
-  const baseProvidersById = useMemo(() => new Map(PROVIDER_DEALS.map((p) => [p.id, p] as const)), []);
+  const baseProvidersById = useMemo(() => new Map(baseProviderDeals.map((p) => [p.id, p] as const)), [baseProviderDeals]);
   const basePublicDomainById = useMemo(() => new Map(basePublicDomainIPs.map((p) => [p.id, p] as const)), [basePublicDomainIPs]);
   const baseFranchiseById = useMemo(() => new Map(baseFranchises.map((f) => [f.id, f] as const)), [baseFranchises]);
   const baseTalentById = useMemo(() => new Map(baseCoreTalent.map((t) => [t.id, t] as const)), [baseCoreTalent]);
-  const baseStudioByName = useMemo(() => new Map(STUDIO_PROFILES.map((s) => [s.name, s] as const)), []);
+  const baseStudioByName = useMemo(() => new Map(baseStudioProfiles.map((s) => [s.name, s] as const)), [baseStudioProfiles]);
   const baseMediaById = useMemo(() => new Map(baseMediaSources.map((s) => [s.id, s] as const)), [baseMediaSources]);
 
   const [providerEdits, setProviderEdits] = useState<Record<string, ProviderDealProfile>>({});
   const [providerSearch, setProviderSearch] = useState('');
   const [providerKind, setProviderKind] = useState<DealKind>('streaming');
-  const [selectedProviderId, setSelectedProviderId] = useState<ProviderId>('streamflix');
+  const [selectedProviderId, setSelectedProviderId] = useState<ProviderId>(baseProviderDeals[0]?.id ?? 'streamflix');
   const [publicDomainSearch, setPublicDomainSearch] = useState('');
   const [publicDomainEdits, setPublicDomainEdits] = useState<Record<string, PublicDomainIP>>({});
   const [publicDomainCharactersKey, setPublicDomainCharactersKey] = useState<string>('pd-1');
-  const [roleSetKey, setRoleSetKey] = useState<string>(() => Object.keys(FRANCHISE_ROLE_SETS)[0] ?? 'Star Saga');
+  const [roleSetKey, setRoleSetKey] = useState<string>(() => Object.keys(baseFranchiseRoleSets)[0] ?? 'Star Saga');
   const [newRoleSetKey, setNewRoleSetKey] = useState('');
   const [roleSetRows, setRoleSetRows] = useState<ScriptCharacter[]>([]);
-  const [characterDbKey, setCharacterDbKey] = useState<string>(() => Object.keys(FRANCHISE_CHARACTER_DB)[0] ?? 'Star Saga');
+  const [characterDbKey, setCharacterDbKey] = useState<string>(() => Object.keys(baseFranchiseCharacterDb)[0] ?? 'Star Saga');
   const [newCharacterDbKey, setNewCharacterDbKey] = useState('');
   const [characterDbRows, setCharacterDbRows] = useState<FranchiseCharacterDef[]>([]);
   const [talentSearch, setTalentSearch] = useState('');
@@ -418,6 +513,8 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [talentProfileSection, setTalentProfileSection] = useState('profile');
   const [franchiseSearch, setFranchiseSearch] = useState('');
   const [franchiseEdits, setFranchiseEdits] = useState<Record<string, Franchise>>({});
+  const [franchiseJsonEdit, setFranchiseJsonEdit] = useState<{ id: string; value: string } | null>(null);
+  const [franchiseJsonError, setFranchiseJsonError] = useState<string | null>(null);
   const [studioSearch, setStudioSearch] = useState('');
   const [studioEdits, setStudioEdits] = useState<Record<string, StudioProfile>>({});
   const [mediaSourceSearch, setMediaSourceSearch] = useState('');
@@ -426,12 +523,12 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [newMediaTemplateKey, setNewMediaTemplateKey] = useState('');
   const [mediaHeadlineTemplateEdits, setMediaHeadlineTemplateEdits] = useState<Record<string, string[]>>({});
   const [mediaContentTemplateEdits, setMediaContentTemplateEdits] = useState<Record<string, string[]>>({});
-  const [parodyNamesKey, setParodyNamesKey] = useState<string>(() => Object.keys(PARODY_CHARACTER_NAME_MAP)[0] ?? 'Star Saga');
+  const [parodyNamesKey, setParodyNamesKey] = useState<string>(() => Object.keys(baseParodyCharacterNameMap)[0] ?? 'Star Saga');
   const [newParodyNamesKey, setNewParodyNamesKey] = useState('');
   const [parodyByCharacterIdRows, setParodyByCharacterIdRows] = useState<NameMappingRow[]>([]);
   const [parodyByTemplateIdRows, setParodyByTemplateIdRows] = useState<NameMappingRow[]>([]);
 
-  const [awardShowKey, setAwardShowKey] = useState<string>(() => AWARD_SHOWS[0]?.id ?? '');
+  const [awardShowKey, setAwardShowKey] = useState<string>(() => baseAwardShows[0]?.id ?? '');
   const [awardShowSearch, setAwardShowSearch] = useState('');
   const [awardShowEdits, setAwardShowEdits] = useState<Record<string, AwardShowDefinition>>({});
 
@@ -488,7 +585,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       const b = getModBundle();
       syncFromBundle(b, true);
     }
-  }, []);
+  }, [activeSlot]);
 
   const handleDatabaseChange = (slotId: string) => {
     setActiveModSlot(slotId);
@@ -758,30 +855,30 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const roleSetKeys = useMemo(() => {
     const patches = getPatchesForEntity(editorBundle, 'franchiseRoleSet');
-    const patched = applyPatchesToRecord(FRANCHISE_ROLE_SETS, patches);
+    const patched = applyPatchesToRecord(baseFranchiseRoleSets, patches);
     return Array.from(new Set([
       ...Object.keys(patched),
       ...patches.map((patch) => patch.target).filter((target): target is string => !!target),
     ])).sort((a, b) => a.localeCompare(b));
-  }, [editorBundle]);
+  }, [baseFranchiseRoleSets, editorBundle]);
 
   const characterDbKeys = useMemo(() => {
     const patches = getPatchesForEntity(editorBundle, 'franchiseCharacterDb');
-    const patched = applyPatchesToRecord(FRANCHISE_CHARACTER_DB, patches);
+    const patched = applyPatchesToRecord(baseFranchiseCharacterDb, patches);
     return Array.from(new Set([
       ...Object.keys(patched),
       ...patches.map((patch) => patch.target).filter((target): target is string => !!target),
     ])).sort((a, b) => a.localeCompare(b));
-  }, [editorBundle]);
+  }, [baseFranchiseCharacterDb, editorBundle]);
 
   const parodyNameKeys = useMemo(() => {
     const patches = getPatchesForEntity(editorBundle, 'parodyCharacterNames');
-    const patched = applyPatchesToRecord(PARODY_CHARACTER_NAME_MAP, patches);
+    const patched = applyPatchesToRecord(baseParodyCharacterNameMap, patches);
     return Array.from(new Set([
       ...Object.keys(patched),
       ...patches.map((patch) => patch.target).filter((target): target is string => !!target),
     ])).sort((a, b) => a.localeCompare(b));
-  }, [editorBundle]);
+  }, [baseParodyCharacterNameMap, editorBundle]);
 
   const selectedDramaConfig = useMemo(
     () => getPlayerCircleDramaConfig({ mods: editorBundle }),
@@ -890,7 +987,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
     // Provider deals
     {
-      const patched = applyPatchesByKey(PROVIDER_DEALS, getPatchesForEntity(editorBundle, 'providerDeal'), (p) => p.id);
+      const patched = applyPatchesByKey(baseProviderDeals, getPatchesForEntity(editorBundle, 'providerDeal'), (p) => p.id);
       const next: Record<string, ProviderDealProfile> = {};
       for (const p of patched) next[p.id] = stripUndefined(p);
       setProviderEdits(next);
@@ -909,20 +1006,18 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
     // Role sets
     {
-      const patched = applyPatchesToRecord(FRANCHISE_ROLE_SETS as any, getPatchesForEntity(editorBundle, 'franchiseRoleSet')) as Record<
-        string,
-        ScriptCharacter[]
-      >;
-      setRoleSetRows(stripUndefined(patched[roleSetKey] ?? (FRANCHISE_ROLE_SETS as any)[roleSetKey] ?? []));
+      const patched = applyPatchesToRecord(baseFranchiseRoleSets, getPatchesForEntity(editorBundle, 'franchiseRoleSet'));
+      const selectedKey = patched[roleSetKey] ? roleSetKey : Object.keys(patched)[0] ?? '';
+      setRoleSetKey(selectedKey);
+      setRoleSetRows(stripUndefined(patched[selectedKey] ?? []));
     }
 
     // Character DB
     {
-      const patched = applyPatchesToRecord(FRANCHISE_CHARACTER_DB as any, getPatchesForEntity(editorBundle, 'franchiseCharacterDb')) as Record<
-        string,
-        FranchiseCharacterDef[]
-      >;
-      setCharacterDbRows(stripUndefined(patched[characterDbKey] ?? (FRANCHISE_CHARACTER_DB as any)[characterDbKey] ?? []));
+      const patched = applyPatchesToRecord(baseFranchiseCharacterDb, getPatchesForEntity(editorBundle, 'franchiseCharacterDb'));
+      const selectedKey = patched[characterDbKey] ? characterDbKey : Object.keys(patched)[0] ?? '';
+      setCharacterDbKey(selectedKey);
+      setCharacterDbRows(stripUndefined(patched[selectedKey] ?? []));
     }
 
     // Talent
@@ -943,7 +1038,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
     // Studio profiles
     {
-      const patched = applyPatchesByKey(STUDIO_PROFILES, getPatchesForEntity(editorBundle, 'studioProfile'), (s) => s.name);
+      const patched = applyPatchesByKey(baseStudioProfiles, getPatchesForEntity(editorBundle, 'studioProfile'), (s) => s.name);
       const next: Record<string, StudioProfile> = {};
       for (const s of patched) next[s.name] = stripUndefined(s);
       setStudioEdits(next);
@@ -984,18 +1079,17 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
     // Parody names
     {
-      const patched = applyPatchesToRecord(PARODY_CHARACTER_NAME_MAP as any, getPatchesForEntity(editorBundle, 'parodyCharacterNames')) as Record<
-        string,
-        ParodyCharacterNameMapEntry
-      >;
-      const entry = patched[parodyNamesKey] ?? (PARODY_CHARACTER_NAME_MAP as any)[parodyNamesKey] ?? ({} as ParodyCharacterNameMapEntry);
+      const patched = applyPatchesToRecord(baseParodyCharacterNameMap, getPatchesForEntity(editorBundle, 'parodyCharacterNames'));
+      const selectedKey = patched[parodyNamesKey] ? parodyNamesKey : Object.keys(patched)[0] ?? '';
+      setParodyNamesKey(selectedKey);
+      const entry = patched[selectedKey] ?? ({} as ParodyCharacterNameMapEntry);
       setParodyByCharacterIdRows(nameRowsFromRecord(entry.byCharacterId));
       setParodyByTemplateIdRows(nameRowsFromRecord(entry.byTemplateId));
     }
 
     // Award shows
     {
-      const patched = applyPatchesByKey(AWARD_SHOWS, getPatchesForEntity(editorBundle, 'awardShow'), (s) => s.id);
+      const patched = applyPatchesByKey(baseAwardShows, getPatchesForEntity(editorBundle, 'awardShow'), (s) => s.id);
       const next: Record<string, AwardShowDefinition> = {};
       for (const s of patched) next[s.id] = stripUndefined(s);
       setAwardShowEdits(next);
@@ -1009,6 +1103,12 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     characterDbKey,
     parodyNamesKey,
     providerPatchKey,
+    baseProviderDeals,
+    baseFranchiseRoleSets,
+    baseFranchiseCharacterDb,
+    baseStudioProfiles,
+    baseParodyCharacterNameMap,
+    baseAwardShows,
     publicDomainPatchKey,
     franchisePatchKey,
     talentPatchKey,
@@ -1057,7 +1157,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const handleProviderKindChange = (kind: DealKind) => {
     setProviderKind(kind);
     setProviderSearch('');
-    const firstProvider = PROVIDER_DEALS.find((provider) => provider.dealKind === kind);
+    const firstProvider = baseProviderDeals.find((provider) => provider.dealKind === kind);
     if (firstProvider) setSelectedProviderId(firstProvider.id);
   };
 
@@ -1183,10 +1283,10 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const handleResetRoleSet = () => {
     const patched = applyPatchesToRecord(
-      FRANCHISE_ROLE_SETS as any,
+      baseFranchiseRoleSets as any,
       getPatchesForEntity(editorBundle, 'franchiseRoleSet')
     ) as Record<string, ScriptCharacter[]>;
-    setRoleSetRows(stripUndefined(patched[roleSetKey] ?? (FRANCHISE_ROLE_SETS as any)[roleSetKey] ?? []));
+    setRoleSetRows(stripUndefined(patched[roleSetKey] ?? (baseFranchiseRoleSets as any)[roleSetKey] ?? []));
   };
 
   const handleAddRoleSetKey = () => {
@@ -1243,10 +1343,10 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const handleResetCharacterDb = () => {
     const patched = applyPatchesToRecord(
-      FRANCHISE_CHARACTER_DB as any,
+      baseFranchiseCharacterDb as any,
       getPatchesForEntity(editorBundle, 'franchiseCharacterDb')
     ) as Record<string, FranchiseCharacterDef[]>;
-    setCharacterDbRows(stripUndefined(patched[characterDbKey] ?? (FRANCHISE_CHARACTER_DB as any)[characterDbKey] ?? []));
+    setCharacterDbRows(stripUndefined(patched[characterDbKey] ?? (baseFranchiseCharacterDb as any)[characterDbKey] ?? []));
   };
 
   const handleAddCharacterDbKey = () => {
@@ -1296,6 +1396,32 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     updateFranchise(id, { genre: splitCsv(value) as any });
   };
 
+  const openFranchiseJsonEditor = (franchise: Franchise) => {
+    setFranchiseJsonError(null);
+    setFranchiseJsonEdit({ id: franchise.id, value: JSON.stringify(franchise, null, 2) });
+  };
+
+  const applyFranchiseJsonEdit = () => {
+    if (!franchiseJsonEdit) return;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(franchiseJsonEdit.value) as unknown;
+    } catch (error) {
+      setFranchiseJsonError(error instanceof Error ? error.message : 'Invalid JSON.');
+      return;
+    }
+
+    if (!isFranchiseRecord(parsed, franchiseJsonEdit.id)) {
+      setFranchiseJsonError('Keep the franchise ID and provide valid required fields: title, originDate, creatorStudioId, genre, tone, entries, status, franchiseTags, culturalWeight, and cost.');
+      return;
+    }
+
+    setFranchiseEdits((previous) => ({ ...previous, [parsed.id]: stripUndefined(parsed) }));
+    setFranchiseJsonEdit(null);
+    setFranchiseJsonError(null);
+  };
+
   const addTalentProfile = () => {
     const id = `custom:talent:${Date.now()}`;
     setTalentEdits((prev) => ({
@@ -1322,14 +1448,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   };
 
   const handleResetStudiosView = () => {
-    const patched = applyPatchesByKey(STUDIO_PROFILES, getPatchesForEntity(editorBundle, 'studioProfile'), (s) => s.name);
+    const patched = applyPatchesByKey(baseStudioProfiles, getPatchesForEntity(editorBundle, 'studioProfile'), (s) => s.name);
     const next: Record<string, StudioProfile> = {};
     for (const s of patched) next[s.name] = stripUndefined(s);
     setStudioEdits(next);
   };
 
   const handleAddStudioProfile = () => {
-    const existing = new Set([...STUDIO_PROFILES.map((s) => s.name), ...Object.keys(studioEdits)]);
+    const existing = new Set([...baseStudioProfiles.map((s) => s.name), ...Object.keys(studioEdits)]);
 
     let name = newStudioProfileName.trim();
     if (!name) {
@@ -1609,14 +1735,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   };
 
   const handleResetAwardShowsView = () => {
-    const patched = applyPatchesByKey(AWARD_SHOWS, getPatchesForEntity(editorBundle, 'awardShow'), (s) => s.id);
+    const patched = applyPatchesByKey(baseAwardShows, getPatchesForEntity(editorBundle, 'awardShow'), (s) => s.id);
     const next: Record<string, AwardShowDefinition> = {};
     for (const s of patched) next[s.id] = stripUndefined(s);
     setAwardShowEdits(next);
   };
 
   const handleAddAwardShow = () => {
-    const existing = new Set([...AWARD_SHOWS.map((s) => s.id), ...Object.keys(awardShowEdits)]);
+    const existing = new Set([...baseAwardShows.map((s) => s.id), ...Object.keys(awardShowEdits)]);
     let suffix = 1;
     let id = `custom-show-${suffix}`;
     while (existing.has(id)) {
@@ -1650,7 +1776,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   };
 
   const handleRestoreAwardShow = (id: string) => {
-    const base = AWARD_SHOWS.find((s) => s.id === id);
+    const base = baseAwardShows.find((s) => s.id === id);
     if (!base) return;
     setAwardShowEdits((prev) => ({ ...prev, [id]: stripUndefined(base) }));
   };
@@ -1694,14 +1820,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const updateAwardShow = (id: string, updates: Partial<AwardShowDefinition>) => {
     setAwardShowEdits((prev) => {
-      const base = prev[id] ?? (AWARD_SHOWS.find((s) => s.id === id) as AwardShowDefinition);
+      const base = prev[id] ?? (baseAwardShows.find((s) => s.id === id) as AwardShowDefinition);
       return { ...prev, [id]: stripUndefined({ ...base, ...updates }) };
     });
   };
 
   const updateAwardCategory = (showId: string, idx: number, updates: Partial<AwardCategoryDefinition>) => {
     setAwardShowEdits((prev) => {
-      const base = prev[showId] ?? (AWARD_SHOWS.find((s) => s.id === showId) as AwardShowDefinition);
+      const base = prev[showId] ?? (baseAwardShows.find((s) => s.id === showId) as AwardShowDefinition);
       const categories = (base.categories || []).slice();
       categories[idx] = stripUndefined({ ...categories[idx], ...updates });
       return { ...prev, [showId]: stripUndefined({ ...base, categories }) };
@@ -1713,14 +1839,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     idx: number,
     updates: NonNullable<AwardCategoryDefinition['eligibility']>
   ) => {
-    const show = awardShowEdits[showId] ?? AWARD_SHOWS.find((item) => item.id === showId);
+    const show = awardShowEdits[showId] ?? baseAwardShows.find((item) => item.id === showId);
     const eligibility = show?.categories[idx]?.eligibility ?? {};
     updateAwardCategory(showId, idx, { eligibility: { ...eligibility, ...updates } });
   };
 
   const handleAddAwardCategory = (showId: string) => {
     setAwardShowEdits((prev) => {
-      const base = prev[showId] ?? (AWARD_SHOWS.find((s) => s.id === showId) as AwardShowDefinition);
+      const base = prev[showId] ?? (baseAwardShows.find((s) => s.id === showId) as AwardShowDefinition);
       const categories = (base.categories || []).slice();
       let suffix = categories.length + 1;
       let id = `category-${suffix}`;
@@ -1735,7 +1861,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const handleDeleteAwardCategory = (showId: string, idx: number) => {
     setAwardShowEdits((prev) => {
-      const base = prev[showId] ?? (AWARD_SHOWS.find((s) => s.id === showId) as AwardShowDefinition);
+      const base = prev[showId] ?? (baseAwardShows.find((s) => s.id === showId) as AwardShowDefinition);
       const categories = (base.categories || []).slice();
       categories.splice(idx, 1);
       return { ...prev, [showId]: stripUndefined({ ...base, categories }) };
@@ -1791,7 +1917,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
     let next = ensureMod(bundle, modId);
 
-    for (const base of PROVIDER_DEALS) {
+    for (const base of baseProviderDeals) {
       const edited = providerEdits[base.id] ?? base;
       const patchId = `providerDeal:${modId}:${base.id}`;
       if (deepEqual(stripUndefined(base), stripUndefined(edited))) {
@@ -1883,7 +2009,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!modId) return;
     if (!isEditorDataReady) return;
 
-    const base = FRANCHISE_ROLE_SETS[roleSetKey];
+    const base = baseFranchiseRoleSets[roleSetKey];
     const edited = roleSetRows;
     const patchId = `franchiseRoleSet:${modId}:${roleSetKey}`;
 
@@ -1910,7 +2036,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!modId) return;
     if (!isEditorDataReady) return;
 
-    const base = FRANCHISE_CHARACTER_DB[characterDbKey];
+    const base = baseFranchiseCharacterDb[characterDbKey];
     const edited = characterDbRows;
     const patchId = `franchiseCharacterDb:${modId}:${characterDbKey}`;
 
@@ -2048,9 +2174,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
     let next = ensureMod(bundle, modId);
 
-    const baseNames = new Set(STUDIO_PROFILES.map((s) => s.name));
+    const baseNames = new Set(baseStudioProfiles.map((s) => s.name));
 
-    for (const base of STUDIO_PROFILES) {
+    for (const base of baseStudioProfiles) {
       const patchId = `studioProfile:${modId}:${base.name}`;
       const edited = studioEdits[base.name];
 
@@ -2254,7 +2380,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!modId) return;
     if (!isEditorDataReady) return;
 
-    const baseEntry = PARODY_CHARACTER_NAME_MAP[parodyNamesKey];
+    const baseEntry = baseParodyCharacterNameMap[parodyNamesKey];
     const base = baseEntry ?? {};
     const nextByCharacterId = nameRecordFromRows(parodyByCharacterIdRows);
     const nextByTemplateId = nameRecordFromRows(parodyByTemplateIdRows);
@@ -2296,9 +2422,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
     let next = ensureMod(bundle, modId);
 
-    const baseIds = new Set(AWARD_SHOWS.map((s) => s.id));
+    const baseIds = new Set(baseAwardShows.map((s) => s.id));
 
-    for (const base of AWARD_SHOWS) {
+    for (const base of baseAwardShows) {
       const patchId = `awardShow:${modId}:${base.id}`;
       const edited = awardShowEdits[base.id];
 
@@ -2359,12 +2485,12 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const changedProviderCount = useMemo(() => {
     let changed = 0;
-    for (const base of PROVIDER_DEALS) {
+    for (const base of baseProviderDeals) {
       const edited = providerEdits[base.id] ?? base;
       if (!deepEqual(stripUndefined(base), stripUndefined(edited))) changed++;
     }
     return changed;
-  }, [providerEdits]);
+  }, [baseProviderDeals, providerEdits]);
 
   const changedPublicDomainCount = useMemo(() => {
     let changed = 0;
@@ -2389,14 +2515,14 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   }, [basePublicDomainIPs, publicDomainEdits]);
 
   const roleSetIsChanged = useMemo(() => {
-    const base = (FRANCHISE_ROLE_SETS as any)[roleSetKey] ?? [];
+    const base = (baseFranchiseRoleSets as any)[roleSetKey] ?? [];
     return !deepEqual(stripUndefined(base), stripUndefined(roleSetRows));
-  }, [roleSetKey, roleSetRows]);
+  }, [baseFranchiseRoleSets, roleSetKey, roleSetRows]);
 
   const characterDbIsChanged = useMemo(() => {
-    const base = (FRANCHISE_CHARACTER_DB as any)[characterDbKey] ?? [];
+    const base = (baseFranchiseCharacterDb as any)[characterDbKey] ?? [];
     return !deepEqual(stripUndefined(base), stripUndefined(characterDbRows));
-  }, [characterDbKey, characterDbRows]);
+  }, [baseFranchiseCharacterDb, characterDbKey, characterDbRows]);
 
   const changedTalentCount = useMemo(() => {
     let changed = 0;
@@ -2428,9 +2554,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const changedStudioCount = useMemo(() => {
     let changed = 0;
 
-    const baseNames = new Set(STUDIO_PROFILES.map((s) => s.name));
+    const baseNames = new Set(baseStudioProfiles.map((s) => s.name));
 
-    for (const base of STUDIO_PROFILES) {
+    for (const base of baseStudioProfiles) {
       const edited = studioEdits[base.name];
       if (!edited) {
         changed++;
@@ -2445,7 +2571,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     }
 
     return changed;
-  }, [studioEdits]);
+  }, [baseStudioProfiles, studioEdits]);
 
   const changedMediaSourceCount = useMemo(() => {
     let changed = 0;
@@ -2496,28 +2622,28 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   }, [baseMediaContentTemplates, baseMediaHeadlineTemplates, mediaContentTemplateEdits, mediaHeadlineTemplateEdits]);
 
   const parodyNamesIsChanged = useMemo(() => {
-    const base = (PARODY_CHARACTER_NAME_MAP as any)[parodyNamesKey] ?? ({} as ParodyCharacterNameMapEntry);
+    const base = (baseParodyCharacterNameMap as any)[parodyNamesKey] ?? ({} as ParodyCharacterNameMapEntry);
     const edited: ParodyCharacterNameMapEntry = {
       byCharacterId: Object.keys(nameRecordFromRows(parodyByCharacterIdRows)).length ? nameRecordFromRows(parodyByCharacterIdRows) : undefined,
       byTemplateId: Object.keys(nameRecordFromRows(parodyByTemplateIdRows)).length ? nameRecordFromRows(parodyByTemplateIdRows) : undefined,
     };
     return !deepEqual(stripUndefined(base), stripUndefined(edited));
-  }, [parodyNamesKey, parodyByCharacterIdRows, parodyByTemplateIdRows]);
+  }, [baseParodyCharacterNameMap, parodyNamesKey, parodyByCharacterIdRows, parodyByTemplateIdRows]);
 
   const awardShowIsChanged = useMemo(() => {
     const edited = awardShowEdits[awardShowKey];
     if (!edited) return false;
 
-    const base = AWARD_SHOWS.find((s) => s.id === awardShowKey);
+    const base = baseAwardShows.find((s) => s.id === awardShowKey);
     if (!base) return true;
 
     return !deepEqual(stripUndefined(base), stripUndefined(edited));
-  }, [awardShowEdits, awardShowKey]);
+  }, [awardShowEdits, awardShowKey, baseAwardShows]);
 
   const awardShowRow = useMemo(() => {
     if (!awardShowKey) return undefined;
-    return isEditorDataReady ? awardShowEdits[awardShowKey] : AWARD_SHOWS.find((s) => s.id === awardShowKey);
-  }, [awardShowEdits, awardShowKey, isEditorDataReady]);
+    return isEditorDataReady ? awardShowEdits[awardShowKey] : baseAwardShows.find((s) => s.id === awardShowKey);
+  }, [awardShowEdits, awardShowKey, baseAwardShows, isEditorDataReady]);
   const awardShowCategories = awardShowRow?.categories ?? [];
 
   const awardShowsForEditor = useMemo(() => {
@@ -2528,20 +2654,20 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const filteredAwardShows = useMemo(() => {
     const query = awardShowSearch.trim().toLowerCase();
-    const shows = isEditorDataReady ? awardShowsForEditor : AWARD_SHOWS;
+    const shows = isEditorDataReady ? awardShowsForEditor : baseAwardShows;
     if (!query) return shows;
     return shows.filter((show) => `${show.id} ${show.name} ${show.medium}`.toLowerCase().includes(query));
-  }, [awardShowSearch, awardShowsForEditor, isEditorDataReady]);
+  }, [awardShowSearch, awardShowsForEditor, baseAwardShows, isEditorDataReady]);
 
   const filteredProviders = useMemo(() => {
     const query = providerSearch.trim().toLowerCase();
-    return PROVIDER_DEALS
+    return baseProviderDeals
       .filter((provider) => provider.dealKind === providerKind)
       .filter((provider) => {
         const edited = providerEdits[provider.id] ?? provider;
         return !query || `${provider.id} ${edited.name}`.toLowerCase().includes(query);
       });
-  }, [providerEdits, providerKind, providerSearch]);
+  }, [baseProviderDeals, providerEdits, providerKind, providerSearch]);
 
   const handleExportMediaTemplateCsv = () => {
     try {
@@ -2877,19 +3003,19 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const deletedBaseStudioNames = useMemo(() => {
     const out: string[] = [];
-    for (const s of STUDIO_PROFILES) {
+    for (const s of baseStudioProfiles) {
       if (!studioEdits[s.name]) out.push(s.name);
     }
     return out.sort();
-  }, [studioEdits]);
+  }, [baseStudioProfiles, studioEdits]);
 
   const deletedBaseAwardShowIds = useMemo(() => {
     const out: string[] = [];
-    for (const s of AWARD_SHOWS) {
+    for (const s of baseAwardShows) {
       if (!awardShowEdits[s.id]) out.push(s.id);
     }
     return out.sort();
-  }, [awardShowEdits]);
+  }, [awardShowEdits, baseAwardShows]);
 
   const filteredTalent = useMemo(() => {
     const q = talentSearch.trim().toLowerCase();
@@ -3044,10 +3170,10 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const filteredStudios = useMemo(() => {
     const q = studioSearch.trim().toLowerCase();
-    const list = isEditorDataReady ? studiosForEditor : STUDIO_PROFILES;
+    const list = isEditorDataReady ? studiosForEditor : baseStudioProfiles;
     if (!q) return list;
     return list.filter((s) => s.name.toLowerCase().includes(q));
-  }, [isEditorDataReady, studioSearch, studiosForEditor]);
+  }, [baseStudioProfiles, isEditorDataReady, studioSearch, studiosForEditor]);
 
   const handleExportStudioProfileCsv = () => {
     try {
@@ -3445,7 +3571,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const handleResetParodyNames = () => {
     const patched = applyPatchesToRecord(
-      PARODY_CHARACTER_NAME_MAP as any,
+      baseParodyCharacterNameMap as any,
       getPatchesForEntity(editorBundle, 'parodyCharacterNames')
     ) as Record<string, ParodyCharacterNameMapEntry>;
     const base = patched[parodyNamesKey] ?? ({} as ParodyCharacterNameMapEntry);
@@ -3454,7 +3580,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   };
 
   const handleResetAwardShow = () => {
-    const base = AWARD_SHOWS.find((s) => s.id === awardShowKey);
+    const base = baseAwardShows.find((s) => s.id === awardShowKey);
     setAwardShowEdits((prev) => {
       if (base) return { ...prev, [awardShowKey]: stripUndefined(base) };
       const next = { ...prev };
@@ -3556,6 +3682,41 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog
+        open={franchiseJsonEdit !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setFranchiseJsonEdit(null);
+            setFranchiseJsonError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit franchise data</DialogTitle>
+            <DialogDescription>
+              Edit every field in this franchise record. The ID is fixed so related characters and saves remain linked.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={franchiseJsonEdit?.value ?? ''}
+            onChange={(event) => {
+              setFranchiseJsonEdit((current) => current ? { ...current, value: event.target.value } : current);
+              setFranchiseJsonError(null);
+            }}
+            className="min-h-[55vh] font-mono text-xs"
+            spellCheck={false}
+          />
+          {franchiseJsonError ? (
+            <p className="text-sm text-destructive" role="alert">{franchiseJsonError}</p>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFranchiseJsonEdit(null)}>Cancel</Button>
+            <Button onClick={applyFranchiseJsonEdit}>Apply record</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Card>
       <CardHeader className="space-y-2">
@@ -4724,6 +4885,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                             />
                           </TableCell>
                           <TableCell className="p-2">
+                            <Button size="sm" variant="outline" onClick={() => openFranchiseJsonEditor(edited)}>
+                              Edit all fields
+                            </Button>
                             <Button size="sm" variant="ghost" onClick={() => handleResetFranchiseRow(edited.id)}>
                               {base ? 'Reset' : 'Remove'}
                             </Button>

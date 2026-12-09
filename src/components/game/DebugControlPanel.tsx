@@ -11,7 +11,8 @@ import { Switch } from '@/components/ui/switch';
 import { Project } from '@/types/game';
 import type { PlatformMarketState } from '@/types/platformEconomy';
 import type { SeasonData, EpisodeData } from '@/types/streamingTypes';
-import { PROVIDER_DEALS } from '@/data/ProviderDealsDatabase';
+import { getStreamingProviders } from '@/data/ProviderDealsDatabase';
+import { getModBundle } from '@/utils/moddingStore';
 import { BoxOfficeSystem } from './BoxOfficeSystem';
 import { TVRatingsSystem } from './TVRatingsSystem';
 import { stableInt } from '@/utils/stableRandom';
@@ -26,7 +27,7 @@ interface DebugControlPanelProps {
 function createInitialPlatformMarketState(params: { currentWeek: number; currentYear: number }): PlatformMarketState {
   const totalAddressableSubs = 100_000_000;
 
-  const rivals = PROVIDER_DEALS.filter((p) => p.dealKind === 'streaming').map((p) => ({
+  const rivals = getStreamingProviders(getModBundle()).map((p) => ({
     id: p.id,
     name: p.name,
     subscribers: Math.floor(totalAddressableSubs * 0.8 * (p.marketShare / 100)),

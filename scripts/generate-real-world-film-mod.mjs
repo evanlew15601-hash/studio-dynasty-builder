@@ -122,6 +122,21 @@ const providers = [
   ['shahid', 'Shahid', 'streaming', 'Middle East / North Africa', ['drama', 'comedy', 'romance']],
 ];
 
+const mediaSources = [
+  ['variety', 'Variety', 'trade_publication', 96, 0, 92, ['drama', 'comedy', 'action', 'thriller'], 1905],
+  ['hollywood-reporter', 'The Hollywood Reporter', 'trade_publication', 94, 0, 88, ['drama', 'biography', 'documentary'], 1930],
+  ['deadline', 'Deadline', 'blog', 91, -3, 86, ['action', 'thriller', 'superhero'], 2006],
+  ['screen-international', 'Screen International', 'trade_publication', 87, 0, 72, ['drama', 'documentary', 'historical'], 1975],
+  ['indiewire', 'IndieWire', 'blog', 84, 5, 76, ['drama', 'documentary', 'biography'], 1996],
+  ['empire', 'Empire', 'magazine', 79, 8, 78, ['action', 'sci-fi', 'fantasy', 'superhero'], 1989],
+  ['fangoria', 'Fangoria', 'magazine', 76, 15, 54, ['horror', 'thriller'], 1979],
+  ['new-york-times', 'The New York Times', 'newspaper', 93, -5, 82, ['drama', 'documentary', 'historical'], 1851],
+  ['los-angeles-times', 'Los Angeles Times', 'newspaper', 90, -5, 78, ['drama', 'documentary', 'biography'], 1881],
+  ['guardian', 'The Guardian', 'newspaper', 88, -8, 75, ['drama', 'documentary', 'historical'], 1821],
+  ['bbc-culture', 'BBC Culture', 'tv_network', 89, 0, 80, ['drama', 'documentary', 'historical'], 1922],
+  ['rottentomatoes', 'Rotten Tomatoes', 'blog', 78, 0, 84, ['comedy', 'action', 'drama'], 1998],
+];
+
 const franchises = [
   ['Star Wars', 'Lucasfilm / Disney', '1977-05-25', 'sci-fi', 'film'],
   ['Star Trek', 'Paramount', '1966-09-08', 'sci-fi', 'tv'],
@@ -560,6 +575,19 @@ for (const [id, name, dealKind, , preferredGenres] of providers) {
   });
 }
 
+for (const [id, name, type, credibility, bias, reach, specialties, established] of mediaSources) {
+  patch(patches, `media-source-${id}`, 'mediaSource', 'insert', undefined, {
+    id,
+    name,
+    type,
+    credibility,
+    bias,
+    reach,
+    specialties,
+    established,
+  });
+}
+
 for (const [title, owner, originDate, genre, originMedium] of franchises) {
   const id = `rw-${slug(title)}`;
   patch(patches, `franchise-${slug(title)}`, 'franchise', 'insert', undefined, {
@@ -774,7 +802,6 @@ for (const [
       : { directingSkills: buildTalentSkills(type, genres, reputation) }),
     sourceUrl: sourceUrlOverride ?? wikipediaSourceUrl(name),
     contractStatus: deceased ? 'retired' : 'available',
-    availability: [],
     careerStage: deceased || experience >= 45 ? 'legend' : experience >= 30 ? 'veteran' : experience >= 15 ? 'established' : 'rising',
     isNotable: isNotableOverride ?? true,
     biography: biographyOverride ?? `Public real-world ${type} entry. The talent biography intentionally contains no copied biographical prose.`,
@@ -786,7 +813,7 @@ const bundle = {
   mods: [{
     id: modId,
     name: 'Real-World Film Industry',
-    version: '1.0.0',
+    version: '1.1.0',
     author: 'Studio Magnate',
     description: 'A complimentary built-in real-world mod covering major studios, franchises, award shows, providers, actors, and directors, including lesser-known credited performers and filmmakers. Talent ages are birth-year approximations at the 2024 game baseline. Talent experience, career stage, reputation, skills, market values, studio economics, provider deals, award prestige, and translated award weeks are subjective simulation ratings, not measured industry statistics.',
     enabled: true,

@@ -2,6 +2,15 @@ import type { ModBundle, ModInfo, ModPatch } from '@/types/modding';
 
 export const MOD_BUNDLE_VERSION = 1 as const;
 export const MOD_API_VERSION = 1 as const;
+const REAL_WORLD_FILM_MOD_ID = 'real-world-film-industry';
+
+export function hasRealWorldFilmMod(bundle: ModBundle): boolean {
+  return bundle.mods.some((mod) => mod.id === REAL_WORLD_FILM_MOD_ID && mod.enabled);
+}
+
+function isRealWorldFilmDatabase(patches: ModPatch[]): boolean {
+  return patches.some((patch) => patch.modId === REAL_WORLD_FILM_MOD_ID);
+}
 
 export function createEmptyModBundle(): ModBundle {
   return { version: MOD_BUNDLE_VERSION, mods: [], patches: [] };
@@ -313,7 +322,7 @@ export function applyPatchesByKey<T>(
 ): T[] {
   if (!patches.length) return base;
 
-  let next = base.slice();
+  let next = isRealWorldFilmDatabase(patches) ? [] : base.slice();
 
   for (const patch of patches) {
     if (patch.op === 'delete') {
@@ -358,7 +367,7 @@ export function applyPatchesByKey<T>(
 export function applyPatchesToRecord<T>(base: Record<string, T>, patches: ModPatch[]): Record<string, T> {
   if (!patches.length) return base;
 
-  let next: Record<string, T> = { ...base };
+  let next: Record<string, T> = isRealWorldFilmDatabase(patches) ? {} : { ...base };
 
   for (const patch of patches) {
     const key = patch.target;

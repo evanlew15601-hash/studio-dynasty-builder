@@ -41,7 +41,8 @@ export function patchLoadedSnapshot(
             getPatchesForEntity(mods, 'publicDomainIP'),
             (p) => p.id
           ),
-        })
+        }),
+        mods
       )
     )
   );

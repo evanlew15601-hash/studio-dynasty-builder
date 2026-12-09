@@ -7,7 +7,9 @@ import type {
   PlayerPlatformBranding,
   RivalPlatformState,
 } from '@/types/platformEconomy';
-import { PROVIDER_DEALS } from '@/data/ProviderDealsDatabase';
+import { getStreamingProviders } from '@/data/ProviderDealsDatabase';
+import { getModBundle } from '@/utils/moddingStore';
+import { hasRealWorldFilmMod } from '@/utils/modding';
 import type { TickSystem } from '../core/types';
 
 const DEFAULT_TOTAL_ADDRESSABLE_SUBS = 100_000_000;
@@ -28,7 +30,7 @@ function normalizeTierMix(input: any): { adSupportedPct: number; adFreePct: numb
 }
 
 function bootstrapRivals(totalAddressableSubs: number): RivalPlatformState[] {
-  const streamingProviders = PROVIDER_DEALS.filter((p) => p.dealKind === 'streaming');
+  const streamingProviders = getStreamingProviders();
 
   return streamingProviders.map((p) => {
     const subscribers = Math.floor(totalAddressableSubs * 0.8 * (p.marketShare / 100));
@@ -53,13 +55,16 @@ function bootstrapRivals(totalAddressableSubs: number): RivalPlatformState[] {
 
 function normalizeExistingRivals(rivals: any[] | undefined, totalAddressableSubs: number): RivalPlatformState[] {
   const base = Array.isArray(rivals) ? rivals : [];
+  const mods = getModBundle();
+  const realWorldDatabase = hasRealWorldFilmMod(mods);
+  const validRivalIds = new Set(getStreamingProviders(mods).map((provider) => provider.id));
 
   const byId = new Map<string, RivalPlatformState>();
 
   for (const r of base) {
     if (!r || typeof r !== 'object') continue;
     const id = typeof (r as any).id === 'string' ? (r as any).id : null;
-    if (!id) continue;
+    if (!id || (realWorldDatabase && !validRivalIds.has(id))) continue;
 
     byId.set(id, {
       id,
@@ -79,7 +84,7 @@ function normalizeExistingRivals(rivals: any[] | undefined, totalAddressableSubs
     });
   }
 
-  // Ensure at least the default provider rivals exist.
+  // Ensure every provider in the active database has a rival.
   for (const seeded of bootstrapRivals(totalAddressableSubs)) {
     if (!byId.has(seeded.id)) byId.set(seeded.id, seeded);
   }

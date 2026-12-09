@@ -10,6 +10,8 @@ import {
   setActiveModSlot,
 } from '@/utils/moddingStore';
 import type { ModBundle } from '@/types/modding';
+import { getWorldFranchiseCatalog } from '@/data/FranchiseCatalog';
+import { applyPatchesByKey, getPatchesForEntity } from '@/utils/modding';
 
 class MemoryStorage implements StorageLike {
   map = new Map<string, string>();
@@ -54,6 +56,84 @@ describe('moddingStore slots (default read-only)', () => {
 
     expect(store.setCalls.length).toBeGreaterThan(0);
     expect(store.getItem('studio-magnate-mod-bundle-v1:my-slot')).toBeTypeOf('string');
+  });
+
+  it('allows edits to the real-world gift bundle and reloads them', () => {
+    const store = new MemoryStorage();
+
+    const builtInBundle = loadModBundleSlot('real-world-film-industry', store);
+    expect(builtInBundle.patches.length).toBeGreaterThanOrEqual(380);
+    const franchisePatch = builtInBundle.patches.find((patch) => patch.entityType === 'franchise');
+    expect(franchisePatch).toBeDefined();
+    if (!franchisePatch) return;
+
+    const target = (franchisePatch.payload as { id: string }).id;
+    const editPatch = {
+      id: `franchise:${franchisePatch.modId}:${target}`,
+      modId: franchisePatch.modId,
+      entityType: 'franchise',
+      op: 'update',
+      target,
+      payload: { title: 'Edited Franchise Title' },
+    } as const;
+    const editedBundle: ModBundle = {
+      ...builtInBundle,
+      patches: [...builtInBundle.patches, editPatch],
+    };
+
+    saveModBundleToSlot('real-world-film-industry', editedBundle, store);
+
+    const reloaded = loadModBundleSlot('real-world-film-industry', store);
+    const effectiveFranchises = applyPatchesByKey(
+      getWorldFranchiseCatalog(999),
+      getPatchesForEntity(reloaded, 'franchise'),
+      (franchise) => franchise.id
+    );
+    expect(effectiveFranchises).toHaveLength(51);
+    expect(effectiveFranchises.find((franchise) => franchise.id === target)?.title).toBe('Edited Franchise Title');
+    expect(effectiveFranchises.some((franchise) => franchise.title === 'Starlight Rebellion')).toBe(false);
+
+    const resetBundle = {
+      ...reloaded,
+      patches: reloaded.patches.filter((patch) => patch.id !== editPatch.id),
+    };
+    saveModBundleToSlot('real-world-film-industry', resetBundle, store);
+    const reset = loadModBundleSlot('real-world-film-industry', store);
+    const resetFranchise = applyPatchesByKey(
+      getWorldFranchiseCatalog(999),
+      getPatchesForEntity(reset, 'franchise'),
+      (franchise) => franchise.id
+    ).find((franchise) => franchise.id === target);
+    expect(resetFranchise?.title).toBe((franchisePatch.payload as { title: string }).title);
+  });
+
+  it('updates stale built-in data while preserving saved franchise edits', () => {
+    const store = new MemoryStorage();
+    const currentBundle = loadModBundleSlot('real-world-film-industry', store);
+    const franchisePatch = currentBundle.patches.find((patch) => patch.entityType === 'franchise');
+    expect(franchisePatch).toBeDefined();
+    if (!franchisePatch) return;
+
+    const staleBundle: ModBundle = {
+      ...currentBundle,
+      mods: currentBundle.mods.map((mod) => ({ ...mod, version: '1.0.0' })),
+      patches: currentBundle.patches
+        .filter((patch) => patch.entityType !== 'mediaSource')
+        .map((patch) => patch.id === franchisePatch.id
+          ? { ...patch, payload: { ...(patch.payload as Record<string, unknown>), title: 'User Franchise Edit' } }
+          : patch),
+    };
+    store.setItem(
+      'studio-magnate-mod-bundle-v1:real-world-film-industry',
+      JSON.stringify(staleBundle)
+    );
+
+    const migrated = loadModBundleSlot('real-world-film-industry', store);
+    expect(migrated.mods[0]?.version).toBe('1.1.0');
+    expect(migrated.patches.filter((patch) => patch.entityType === 'mediaSource')).toHaveLength(12);
+    expect(migrated.patches.find((patch) => patch.id === franchisePatch.id)?.payload).toMatchObject({
+      title: 'User Franchise Edit',
+    });
   });
 
   it('does not clear the default slot', () => {

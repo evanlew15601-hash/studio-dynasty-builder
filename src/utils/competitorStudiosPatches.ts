@@ -1,11 +1,14 @@
 import type { GameState, Studio } from '@/types/game';
 import { StudioGenerator } from '@/data/StudioGenerator';
+import { getModBundle } from '@/utils/moddingStore';
+import { hasRealWorldFilmMod } from '@/utils/modding';
 
 export function ensureCompetitorStudiosLore(gameState: GameState): GameState {
   const sg = new StudioGenerator();
+  const mods = getModBundle();
 
   const patchStudio = (s: Studio): Studio => {
-    const profile = sg.getStudioProfile(s.name);
+    const profile = sg.getStudioProfile(s.name, mods);
     if (!profile) return s;
 
     return {
@@ -23,8 +26,16 @@ export function ensureCompetitorStudiosLore(gameState: GameState): GameState {
     };
   };
 
+  const savedStudios = gameState.competitorStudios || [];
+  const competitorStudios = hasRealWorldFilmMod(mods)
+    ? sg.generateCompetitorStudios(mods).map((studio) => {
+        const saved = savedStudios.find((entry) => entry.name === studio.name);
+        return saved ? patchStudio(saved) : studio;
+      })
+    : savedStudios.map(patchStudio);
+
   return {
     ...gameState,
-    competitorStudios: (gameState.competitorStudios || []).map(patchStudio),
+    competitorStudios,
   };
 }

@@ -4,7 +4,7 @@ import { useLoadingActions } from '@/contexts/LoadingContext';
 import { LOADING_OPERATIONS, delay } from '@/utils/loadingUtils';
 import { getWorldFranchiseCatalog } from '@/data/FranchiseCatalog';
 import { PublicDomainGenerator } from '@/data/PublicDomainGenerator';
-import { PROVIDER_DEALS } from '@/data/ProviderDealsDatabase';
+import { getStreamingProviders } from '@/data/ProviderDealsDatabase';
 import type { PlatformMarketState } from '@/types/platformEconomy';
 import { ScriptDevelopment } from './ScriptDevelopment';
 import { CastingBoard } from './CastingBoard';
@@ -190,10 +190,13 @@ import {
 
 
 
-function createInitialPlatformMarketState(params: { currentWeek: number; currentYear: number }): PlatformMarketState {
+function createInitialPlatformMarketState(
+  params: { currentWeek: number; currentYear: number },
+  mods = getModBundle()
+): PlatformMarketState {
   const totalAddressableSubs = 100_000_000;
 
-  const rivals = PROVIDER_DEALS.filter((p) => p.dealKind === 'streaming').map((p) => ({
+  const rivals = getStreamingProviders(mods).map((p) => ({
     id: p.id,
     name: p.name,
     subscribers: Math.floor(totalAddressableSubs * 0.8 * (p.marketShare / 100)),
@@ -548,7 +551,7 @@ export const StudioMagnateGame: React.FC<StudioMagnateGameProps> = ({
           streamingWars: gameConfig?.enableStreamingWars ?? true,
         },
         platformMarket: (gameConfig?.enableStreamingWars ?? true)
-          ? createInitialPlatformMarketState({ currentWeek: 1, currentYear: worldStartYear })
+          ? createInitialPlatformMarketState({ currentWeek: 1, currentYear: worldStartYear }, mods)
           : undefined,
         studio,
         currentYear: worldStartYear,

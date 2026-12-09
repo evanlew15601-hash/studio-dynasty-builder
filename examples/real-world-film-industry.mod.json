@@ -4,7 +4,7 @@
     {
       "id": "real-world-film-industry",
       "name": "Real-World Film Industry",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": "Studio Magnate",
       "description": "A complimentary built-in real-world mod covering major studios, franchises, award shows, providers, actors, and directors, including lesser-known credited performers and filmmakers. Talent ages are birth-year approximations at the 2024 game baseline. Talent experience, career stage, reputation, skills, market values, studio economics, provider deals, award prestige, and translated award weeks are subjective simulation ratings, not measured industry statistics.",
       "enabled": true,
@@ -1630,6 +1630,247 @@
           "completionRate": 65,
           "subscriberGrowthRate": 0.05
         }
+      }
+    },
+    {
+      "id": "media-source-variety",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "variety",
+        "name": "Variety",
+        "type": "trade_publication",
+        "credibility": 96,
+        "bias": 0,
+        "reach": 92,
+        "specialties": [
+          "drama",
+          "comedy",
+          "action",
+          "thriller"
+        ],
+        "established": 1905
+      }
+    },
+    {
+      "id": "media-source-hollywood-reporter",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "hollywood-reporter",
+        "name": "The Hollywood Reporter",
+        "type": "trade_publication",
+        "credibility": 94,
+        "bias": 0,
+        "reach": 88,
+        "specialties": [
+          "drama",
+          "biography",
+          "documentary"
+        ],
+        "established": 1930
+      }
+    },
+    {
+      "id": "media-source-deadline",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "deadline",
+        "name": "Deadline",
+        "type": "blog",
+        "credibility": 91,
+        "bias": -3,
+        "reach": 86,
+        "specialties": [
+          "action",
+          "thriller",
+          "superhero"
+        ],
+        "established": 2006
+      }
+    },
+    {
+      "id": "media-source-screen-international",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "screen-international",
+        "name": "Screen International",
+        "type": "trade_publication",
+        "credibility": 87,
+        "bias": 0,
+        "reach": 72,
+        "specialties": [
+          "drama",
+          "documentary",
+          "historical"
+        ],
+        "established": 1975
+      }
+    },
+    {
+      "id": "media-source-indiewire",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "indiewire",
+        "name": "IndieWire",
+        "type": "blog",
+        "credibility": 84,
+        "bias": 5,
+        "reach": 76,
+        "specialties": [
+          "drama",
+          "documentary",
+          "biography"
+        ],
+        "established": 1996
+      }
+    },
+    {
+      "id": "media-source-empire",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "empire",
+        "name": "Empire",
+        "type": "magazine",
+        "credibility": 79,
+        "bias": 8,
+        "reach": 78,
+        "specialties": [
+          "action",
+          "sci-fi",
+          "fantasy",
+          "superhero"
+        ],
+        "established": 1989
+      }
+    },
+    {
+      "id": "media-source-fangoria",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "fangoria",
+        "name": "Fangoria",
+        "type": "magazine",
+        "credibility": 76,
+        "bias": 15,
+        "reach": 54,
+        "specialties": [
+          "horror",
+          "thriller"
+        ],
+        "established": 1979
+      }
+    },
+    {
+      "id": "media-source-new-york-times",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "new-york-times",
+        "name": "The New York Times",
+        "type": "newspaper",
+        "credibility": 93,
+        "bias": -5,
+        "reach": 82,
+        "specialties": [
+          "drama",
+          "documentary",
+          "historical"
+        ],
+        "established": 1851
+      }
+    },
+    {
+      "id": "media-source-los-angeles-times",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "los-angeles-times",
+        "name": "Los Angeles Times",
+        "type": "newspaper",
+        "credibility": 90,
+        "bias": -5,
+        "reach": 78,
+        "specialties": [
+          "drama",
+          "documentary",
+          "biography"
+        ],
+        "established": 1881
+      }
+    },
+    {
+      "id": "media-source-guardian",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "guardian",
+        "name": "The Guardian",
+        "type": "newspaper",
+        "credibility": 88,
+        "bias": -8,
+        "reach": 75,
+        "specialties": [
+          "drama",
+          "documentary",
+          "historical"
+        ],
+        "established": 1821
+      }
+    },
+    {
+      "id": "media-source-bbc-culture",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "bbc-culture",
+        "name": "BBC Culture",
+        "type": "tv_network",
+        "credibility": 89,
+        "bias": 0,
+        "reach": 80,
+        "specialties": [
+          "drama",
+          "documentary",
+          "historical"
+        ],
+        "established": 1922
+      }
+    },
+    {
+      "id": "media-source-rottentomatoes",
+      "modId": "real-world-film-industry",
+      "entityType": "mediaSource",
+      "op": "insert",
+      "payload": {
+        "id": "rottentomatoes",
+        "name": "Rotten Tomatoes",
+        "type": "blog",
+        "credibility": 78,
+        "bias": 0,
+        "reach": 84,
+        "specialties": [
+          "comedy",
+          "action",
+          "drama"
+        ],
+        "established": 1998
       }
     },
     {
@@ -10198,7 +10439,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Marlon_Brando",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10243,7 +10483,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Humphrey_Bogart",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10288,7 +10527,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/James_Stewart",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10333,7 +10571,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Katharine_Hepburn",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10378,7 +10615,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Audrey_Hepburn",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10421,7 +10657,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sidney_Poitier",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10466,7 +10701,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jack_Nicholson",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10511,7 +10745,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Robert_De_Niro",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10556,7 +10789,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Al_Pacino",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10601,7 +10833,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Dustin_Hoffman",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10646,7 +10877,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Meryl_Streep",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10689,7 +10919,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Daniel_Day-Lewis",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10732,7 +10961,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Morgan_Freeman",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10777,7 +11005,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Denzel_Washington",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10822,7 +11049,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Tom_Hanks",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10867,7 +11093,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Anthony_Hopkins",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10910,7 +11135,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Helen_Mirren",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -10955,7 +11179,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Juliette_Binoche",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11000,7 +11223,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Pen%C3%A9lope_Cruz",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11045,7 +11267,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Cate_Blanchett",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11090,7 +11311,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Nicole_Kidman",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11133,7 +11353,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Judi_Dench",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11178,7 +11397,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Emma_Thompson",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11221,7 +11439,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Viola_Davis",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11266,7 +11483,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Michelle_Yeoh",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11309,7 +11525,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Mahershala_Ali",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11354,7 +11569,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Daniel_Kaluuya",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11399,7 +11613,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Leonardo_DiCaprio",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11444,7 +11657,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Brad_Pitt",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11489,7 +11701,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/George_Clooney",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11534,7 +11745,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Matt_Damon",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11579,7 +11789,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Christian_Bale",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11624,7 +11833,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Michael_B._Jordan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11669,7 +11877,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ryan_Gosling",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11714,7 +11921,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Adam_Sandler",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11759,7 +11965,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Toni_Collette",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11804,7 +12009,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Frances_McDormand",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11849,7 +12053,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Amy_Adams",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11892,7 +12095,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sandra_H%C3%BCller",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11935,7 +12137,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Golshifteh_Farahani",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -11980,7 +12181,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Park_So-dam",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12025,7 +12225,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Song_Kang-ho",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12070,7 +12269,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Tilda_Swinton",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12115,7 +12313,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Gael_Garc%C3%ADa_Bernal",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12158,7 +12355,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Joaquin_Phoenix",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12203,7 +12399,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Charlize_Theron",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12248,7 +12443,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Harrison_Ford",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12293,7 +12487,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Carrie_Fisher",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12338,7 +12531,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sigourney_Weaver",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12383,7 +12575,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Keanu_Reeves",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -12428,7 +12619,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Martin_Scorsese",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12473,7 +12663,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Steven_Spielberg",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12518,7 +12707,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Francis_Ford_Coppola",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12563,7 +12751,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Stanley_Kubrick",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12608,7 +12795,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Alfred_Hitchcock",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12653,7 +12839,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Akira_Kurosawa",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12696,7 +12881,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ingmar_Bergman",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12741,7 +12925,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Federico_Fellini",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12784,7 +12967,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Satyajit_Ray",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12827,7 +13009,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jean-Luc_Godard",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12870,7 +13051,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Yasujiro_Ozu",
         "contractStatus": "retired",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12915,7 +13095,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Hayao_Miyazaki",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -12960,7 +13139,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Bong_Joon-ho",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13005,7 +13183,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Park_Chan-wook",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13048,7 +13225,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Hirokazu_Kore-eda",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13091,7 +13267,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Claire_Denis",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13134,7 +13309,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jane_Campion",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13179,7 +13353,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Kathryn_Bigelow",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13224,7 +13397,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Greta_Gerwig",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13267,7 +13439,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Chlo%C3%A9_Zhao",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13312,7 +13483,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Emerald_Fennell",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13357,7 +13527,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/C%C3%A9line_Sciamma",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13400,7 +13569,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Mia_Hansen-L%C3%B8ve",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13445,7 +13613,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Lucrecia_Martel",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13490,7 +13657,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Nadine_Labaki",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13533,7 +13699,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Nuri_Bilge_Ceylan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13576,7 +13741,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Asghar_Farhadi",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13621,7 +13785,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Denis_Villeneuve",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13666,7 +13829,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Christopher_Nolan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13711,7 +13873,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/David_Fincher",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13756,7 +13917,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ridley_Scott",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13801,7 +13961,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/James_Cameron",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13846,7 +14005,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Peter_Jackson",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13891,7 +14049,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/George_Miller",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13936,7 +14093,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Guillermo_del_Toro",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -13981,7 +14137,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Alfonso_Cuar%C3%B3n",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14024,7 +14179,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Alejandro_Gonz%C3%A1lez_I%C3%B1%C3%A1rritu",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14069,7 +14223,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Spike_Lee",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14114,7 +14267,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jordan_Peele",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14157,7 +14309,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Barry_Jenkins",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14202,7 +14353,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ryan_Coogler",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14247,7 +14397,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ava_DuVernay",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14290,7 +14439,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Steve_McQueen",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14335,7 +14483,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ang_Lee",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14380,7 +14527,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Zhang_Yimou",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14425,7 +14571,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Wong_Kar-wai",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14470,7 +14615,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/John_Carpenter",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14515,7 +14659,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Robert_Zemeckis",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14560,7 +14703,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ron_Howard",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14605,7 +14747,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Quentin_Tarantino",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -14650,7 +14791,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Greta_Lee",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -14695,7 +14835,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jessie_Buckley",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -14740,7 +14879,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Paul_Mescal",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -14785,7 +14923,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Barry_Keoghan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -14830,7 +14967,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jesse_Plemons",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -14875,7 +15011,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Hong_Chau",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -14920,7 +15055,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Brian_Tyree_Henry",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -14965,7 +15099,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Danielle_Deadwyler",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15010,7 +15143,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Andr%C3%A9_Holland",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15055,7 +15187,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ruth_Negga",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15100,7 +15231,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Dev_Patel",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15145,7 +15275,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Riz_Ahmed",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15190,7 +15319,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/LaKeith_Stanfield",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15235,7 +15363,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Carrie_Coon",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15280,7 +15407,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jodie_Comer",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15325,7 +15451,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Olivia_Cooke",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15370,7 +15495,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ayo_Edebiri",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15415,7 +15539,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Rachel_Sennott",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15460,7 +15583,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Rajkummar_Rao",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15505,7 +15627,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Konkona_Sen_Sharma",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15550,7 +15671,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Park_Hae-soo",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15595,7 +15715,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Bae_Doona",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15640,7 +15759,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sakura_Ando",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15685,7 +15803,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Nahuel_P%C3%A9rez_Biscayart",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15730,7 +15847,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Vicky_Krieps",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15775,7 +15891,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/No%C3%A9mie_Merlant",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15820,7 +15935,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Tessa_Thompson",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15865,7 +15979,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sterling_K._Brown",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15910,7 +16023,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jharrel_Jerome",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -15955,7 +16067,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Daisy_Edgar-Jones",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -16000,7 +16111,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sean_Baker",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16043,7 +16153,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Kelly_Reichardt",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16088,7 +16197,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Lulu_Wang",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16133,7 +16241,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Andrew_Haigh",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16178,7 +16285,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Celine_Song",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16221,7 +16327,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Charlotte_Wells",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16266,7 +16371,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Alice_Rohrwacher",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16311,7 +16415,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Joachim_Trier",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16356,7 +16459,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ryusuke_Hamaguchi",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16401,7 +16503,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ritesh_Batra",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16446,7 +16547,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Zoya_Akhtar",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16491,7 +16591,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Anurag_Kashyap",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16536,7 +16635,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Vikramaditya_Motwane",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16579,7 +16677,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Payal_Kapadia",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16622,7 +16719,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Chaitanya_Tamhane",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16667,7 +16763,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Kleber_Mendon%C3%A7a_Filho",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16712,7 +16807,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Pablo_Larra%C3%ADn",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16757,7 +16851,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Mati_Diop",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16802,7 +16895,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Wanuri_Kahiu",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16847,7 +16939,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jayro_Bustamante",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -16892,7 +16983,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Aisling_Franciosi",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -16937,7 +17027,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Chhaya_Kadam",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -16982,7 +17071,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Dolly_de_Leon",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17027,7 +17115,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Hattie_Morahan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17072,7 +17159,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Havana_Rose_Liu",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17117,7 +17203,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Laure_Calamy",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17160,7 +17245,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Maeve_Jinkings",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17205,7 +17289,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Mark_Eydelshteyn",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17250,7 +17333,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Mylene_Dizon",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17295,7 +17377,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Monica_Dolan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17340,7 +17421,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Niamh_Algar",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17385,7 +17465,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Odessa_A%27zion",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17430,7 +17509,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sophie_N%C3%A9lisse",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17475,7 +17553,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sunita_Mani",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17520,7 +17597,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Talia_Ryder",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17565,7 +17641,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Taylor_Russell",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17610,7 +17685,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Th%C3%A9odore_Pellerin",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17655,7 +17729,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Anjana_Vasan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17700,7 +17773,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Cailee_Spaeny",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17745,7 +17817,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Daryl_McCormack",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17790,7 +17861,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Fionn_Whitehead",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17835,7 +17905,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Lola_Petticrew",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17880,7 +17949,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Erin_Kellyman",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17925,7 +17993,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/India_Amarteifio",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -17970,7 +18037,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sophie_Thatcher",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -18014,7 +18080,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Celeste_O%27Connor",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -18059,7 +18124,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Yasmin_Finney",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -18103,7 +18167,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Emma_D%27Arcy",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -18148,7 +18211,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Mia_Goth",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -18193,7 +18255,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Renate_Reinsve",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -18238,7 +18299,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Emma_Seligman",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18281,7 +18341,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Estibaliz_Urresola_Solaguren",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18325,7 +18384,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jane_Schoenbrun",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18370,7 +18428,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Kanu_Behl",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18413,7 +18470,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Lila_Avil%C3%A9s",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18456,7 +18512,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Molly_Manning_Walker",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18499,7 +18554,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Neeraj_Ghaywan",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18542,7 +18596,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Raven_Jackson",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18585,7 +18638,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Savanah_Leaf",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18630,7 +18682,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sofia_Alaoui",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18675,7 +18726,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Srijit_Mukherji",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18718,7 +18768,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Valentina_Maurel",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18761,7 +18810,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Chinonye_Chukwu",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18806,7 +18854,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Emma_Tammi",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18849,7 +18896,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Nandita_Das",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18894,7 +18940,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Gauri_Shinde",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18937,7 +18982,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sarah_Gavron",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -18982,7 +19026,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sophie_Hyde",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -19025,7 +19068,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Debra_Granik",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -19070,7 +19112,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Gina_Prince-Bythewood",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -19115,7 +19156,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Annie_Murphy",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19159,7 +19199,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jasmin_Savoy_Brown",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19204,7 +19243,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Joe_Alwyn",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19249,7 +19287,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Marta_Nieto",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19293,7 +19330,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Bella_Ramsey",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19338,7 +19374,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Radhika_Apte",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19383,7 +19418,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sanya_Malhotra",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19428,7 +19462,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Nimrat_Kaur",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19473,7 +19506,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Richa_Chadha",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19518,7 +19550,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jim_Sarbh",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19563,7 +19594,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ali_Fazal",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19608,7 +19638,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jeon_Jong-seo",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19653,7 +19682,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Kim_Si-eun_(actress%2C_born_2000)",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19698,7 +19726,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Lee_Joo-young_(actress%2C_born_1992)",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19743,7 +19770,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Go_Min-si",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19788,7 +19814,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Esom",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19833,7 +19858,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Rinko_Kikuchi",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19878,7 +19902,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Eliza_Scanlen",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19923,7 +19946,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Angourie_Rice",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -19968,7 +19990,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Thomasin_McKenzie",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20013,7 +20034,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Yerin_Ha",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20058,7 +20078,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Aisha_Dee",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20103,7 +20122,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Juno_Temple",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20148,7 +20166,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Adria_Arjona",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20193,7 +20210,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Mary_Elizabeth_Winstead",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20238,7 +20254,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Andrea_Riseborough",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20283,7 +20298,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sophie_Okonedo",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20328,7 +20342,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Letitia_Wright",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20373,7 +20386,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Wunmi_Mosaku",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20418,7 +20430,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Jessie_Mei_Li",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20463,7 +20474,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Thuso_Mbedu",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20508,7 +20518,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Sheila_Atim",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20553,7 +20562,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ncuti_Gatwa",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20598,7 +20606,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Marsha_Timothy",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20643,7 +20650,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Tara_Basro",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20688,7 +20694,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Putri_Marino",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20733,7 +20738,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Bruna_Linzmeyer",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "rising",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20778,7 +20782,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/B%C3%A1rbara_Lennie",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20823,7 +20826,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Carla_Juri",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20868,7 +20870,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Zita_Hanrot",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world actor entry. The talent biography intentionally contains no copied biographical prose."
@@ -20913,7 +20914,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Nia_DaCosta",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -20958,7 +20958,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Shaka_King",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21001,7 +21000,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Andrea_Arnold",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "legend",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21046,7 +21044,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Robert_Eggers",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21091,7 +21088,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ari_Aster",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21136,7 +21132,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Marielle_Heller",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21181,7 +21176,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ramin_Bahrani",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21226,7 +21220,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Ruben_%C3%96stlund",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21271,7 +21264,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Yorgos_Lanthimos",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "veteran",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."
@@ -21316,7 +21308,6 @@
         },
         "sourceUrl": "https://en.wikipedia.org/wiki/Benh_Zeitlin",
         "contractStatus": "available",
-        "availability": [],
         "careerStage": "established",
         "isNotable": true,
         "biography": "Public real-world director entry. The talent biography intentionally contains no copied biographical prose."

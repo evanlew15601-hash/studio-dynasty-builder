@@ -1,3 +1,7 @@
+import type { ModBundle } from '@/types/modding';
+import { hasRealWorldFilmMod } from '@/utils/modding';
+import { getModBundle } from '@/utils/moddingStore';
+
 export interface FestivalDef {
   id: string;
   name: string;
@@ -47,16 +51,60 @@ export const FESTIVALS: FestivalDef[] = [
   },
 ];
 
-export function getFestivalById(id?: string) {
+const REAL_WORLD_FESTIVALS: FestivalDef[] = [
+  {
+    id: 'cannes-like',
+    name: 'Cannes Film Festival',
+    prestige: 92,
+    awards: ["Palme d'Or", 'Grand Prix', 'Best Director'],
+    biddingAvailable: true,
+    schedule: 'Annual event in May (Week 21)',
+    scheduleWeek: 21,
+  },
+  {
+    id: 'sundance-like',
+    name: 'Sundance Film Festival',
+    prestige: 74,
+    awards: ['U.S. Grand Jury Prize', 'Audience Award'],
+    biddingAvailable: true,
+    schedule: 'Annual event in January (Week 4)',
+    scheduleWeek: 4,
+  },
+  {
+    id: 'venice-like',
+    name: 'Venice International Film Festival',
+    prestige: 86,
+    awards: ['Golden Lion', 'Silver Lion'],
+    biddingAvailable: false,
+    schedule: 'Annual event in August or September (Week 36)',
+    scheduleWeek: 36,
+  },
+  {
+    id: 'tiff-like',
+    name: 'Toronto International Film Festival',
+    prestige: 78,
+    awards: ["People's Choice Award", 'Platform Prize'],
+    biddingAvailable: true,
+    schedule: 'Annual event in September (Week 38)',
+    scheduleWeek: 38,
+  },
+];
+
+export function getFestivals(mods?: ModBundle): FestivalDef[] {
+  const bundle = mods ?? getModBundle();
+  return hasRealWorldFilmMod(bundle) ? REAL_WORLD_FESTIVALS : FESTIVALS;
+}
+
+export function getFestivalById(id?: string, mods?: ModBundle) {
   if (!id) return undefined;
-  return FESTIVALS.find((f) => f.id === id);
+  return getFestivals(mods).find((f) => f.id === id);
 }
 
-export function getFestivalByWeek(week?: number) {
+export function getFestivalByWeek(week?: number, mods?: ModBundle) {
   if (typeof week !== 'number') return undefined;
-  return FESTIVALS.find((f) => f.scheduleWeek === week);
+  return getFestivals(mods).find((f) => f.scheduleWeek === week);
 }
 
-export function getFestivalOptions() {
-  return FESTIVALS.map((f) => ({ id: f.id, label: f.name, prestige: f.prestige }));
+export function getFestivalOptions(mods?: ModBundle) {
+  return getFestivals(mods).map((f) => ({ id: f.id, label: f.name, prestige: f.prestige }));
 }

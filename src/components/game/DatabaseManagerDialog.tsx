@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import {
+  REAL_WORLD_FILM_DATABASE_SLOT,
   deleteModSlot,
   getActiveModSlot,
   getModSlotLabel,
@@ -235,8 +236,8 @@ export function DatabaseManagerDialog(props: {
   };
 
   const handleRename = async () => {
-    if (activeDb === 'default') {
-      toast({ title: 'Read-only', description: 'The default database cannot be renamed. Duplicate it instead.' });
+    if (activeDb === 'default' || activeDb === REAL_WORLD_FILM_DATABASE_SLOT) {
+      toast({ title: 'Read-only', description: 'Built-in databases cannot be renamed. Duplicate them instead.' });
       return;
     }
 
@@ -262,8 +263,8 @@ export function DatabaseManagerDialog(props: {
   };
 
   const handleDelete = async () => {
-    if (activeDb === 'default') {
-      toast({ title: 'Read-only', description: 'The default database cannot be deleted.' });
+    if (activeDb === 'default' || activeDb === REAL_WORLD_FILM_DATABASE_SLOT) {
+      toast({ title: 'Read-only', description: 'Built-in databases cannot be deleted.' });
       return;
     }
 
@@ -365,7 +366,7 @@ export function DatabaseManagerDialog(props: {
               <Button
                 type="button"
                 variant="secondary"
-                disabled={working || activeDb === 'default'}
+                disabled={working || activeDb === 'default' || activeDb === REAL_WORLD_FILM_DATABASE_SLOT}
                 onClick={() => void handleRename()}
               >
                 Rename active
@@ -373,7 +374,7 @@ export function DatabaseManagerDialog(props: {
               <Button
                 type="button"
                 variant="destructive"
-                disabled={working || activeDb === 'default'}
+                disabled={working || activeDb === 'default' || activeDb === REAL_WORLD_FILM_DATABASE_SLOT}
                 onClick={() => void handleDelete()}
               >
                 Delete active

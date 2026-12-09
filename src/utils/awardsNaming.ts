@@ -1,4 +1,6 @@
 import type { GameState } from '@/types/game';
+import type { ModBundle } from '@/types/modding';
+import { hasRealWorldFilmMod } from '@/utils/modding';
 
 const CEREMONY_NAME_MAP: Record<string, string> = {
   Oscar: 'Crown',
@@ -67,7 +69,9 @@ export function normalizeAwardNameText(text: string): string {
     .split('BAFTA').join('Britannia Screen');
 }
 
-export function ensureGameStateFictionalAwardNames(gameState: GameState): GameState {
+export function ensureGameStateFictionalAwardNames(gameState: GameState, mods?: ModBundle): GameState {
+  if (mods && hasRealWorldFilmMod(mods)) return gameState;
+
   return {
     ...gameState,
     studio: {

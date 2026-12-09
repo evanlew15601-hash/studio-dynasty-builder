@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '@/types/game';
+import type { ModBundle } from '@/types/modding';
 import { ensureGameStateFictionalAwardNames, normalizeAwardCeremonyName, normalizeAwardNameText } from '@/utils/awardsNaming';
 
 describe('awardsNaming', () => {
@@ -94,5 +95,25 @@ describe('awardsNaming', () => {
     expect(patched.talent[0].awards?.[0].ceremony).toBe('Crown');
     expect((patched.awardsCalendar as any)[0].ceremony).toBe('Crown');
     expect((patched.awardsCalendar as any)[0].name).toBe('Crown - Best Picture');
+  });
+
+  it('preserves real-world award names in the real-world database', () => {
+    const gs = {
+      studio: { id: 'studio-1', name: 'Test Studio', reputation: 50, budget: 0, founded: 2020, specialties: [], awards: [] },
+      talent: [],
+      projects: [],
+      allReleases: [],
+      awardsCalendar: [{ id: 'e1', name: 'Oscar - Best Picture', ceremony: 'Oscar' }],
+    } as unknown as GameState;
+    const mods: ModBundle = {
+      version: 1,
+      mods: [{ id: 'real-world-film-industry', name: 'Real World', version: '1.0.0', enabled: true }],
+      patches: [],
+    };
+
+    const patched = ensureGameStateFictionalAwardNames(gs, mods);
+
+    expect((patched.awardsCalendar as any)[0].ceremony).toBe('Oscar');
+    expect((patched.awardsCalendar as any)[0].name).toBe('Oscar - Best Picture');
   });
 });

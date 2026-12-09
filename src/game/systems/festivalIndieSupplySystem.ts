@@ -1,6 +1,6 @@
 import type { GameState, Project } from '@/types/game';
 import type { TickSystem } from '../core/types';
-import { FESTIVALS } from '@/data/Festivals';
+import { getFestivals } from '@/data/Festivals';
 import { createRng, seedFromString } from '@/game/core/rng';
 import { attachBasicCastForAI } from '@/utils/attachBasicCastForAI';
 import { triggerDateFromWeekYear } from '@/utils/gameTime';
@@ -181,7 +181,7 @@ export function seedFestivalIndieProjectsForWeek(
 ): GameState {
   if (state.mode === 'online' && !options?.force) return state;
 
-  const festival = FESTIVALS.find((fest) => fest.scheduleWeek === week);
+  const festival = getFestivals().find((fest) => fest.scheduleWeek === week);
   if (!festival) return state;
 
   if (alreadySeededFestivalProjects(state, festival.id, year)) return state;

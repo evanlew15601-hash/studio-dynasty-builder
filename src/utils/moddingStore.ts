@@ -15,6 +15,7 @@ const SLOTS_KEY = 'studio-magnate-mod-slots-v1';
 
 const DEFAULT_SLOT = 'default';
 export const REAL_WORLD_FILM_DATABASE_SLOT = 'real-world-film-industry';
+const REAL_WORLD_FILM_MOD_ID = 'real-world-film-industry';
 
 const keyForSlot = (slotId: string) => (slotId === DEFAULT_SLOT ? STORAGE_KEY : `${STORAGE_KEY}:${slotId}`);
 
@@ -23,6 +24,56 @@ if (!builtInModValidation.valid) {
   throw new Error(`Built-in Real-World Film Industry mod is invalid: ${builtInModValidation.errors.join('; ')}`);
 }
 const BUILT_IN_MOD_BUNDLE = builtInModValidation.bundle;
+
+export function getBuiltInRealWorldFilmBundle(): ModBundle {
+  return BUILT_IN_MOD_BUNDLE;
+}
+
+const patchKeyFields: Record<string, string> = {
+  talent: 'id',
+  franchise: 'id',
+  publicDomainIP: 'id',
+  providerDeal: 'id',
+  awardShow: 'id',
+  studioProfile: 'name',
+  mediaSource: 'id',
+};
+
+function getPatchIdentity(patch: ModBundle['patches'][number]): string {
+  const payload = patch.payload && typeof patch.payload === 'object' && !Array.isArray(patch.payload)
+    ? patch.payload as Record<string, unknown>
+    : undefined;
+  const keyField = patchKeyFields[patch.entityType];
+  const key = patch.target ?? (keyField ? payload?.[keyField] : undefined) ?? patch.id;
+  return `${patch.modId}:${patch.entityType}:${String(key)}`;
+}
+
+function mergeUpdatedBuiltInBundle(storedBundle: ModBundle): ModBundle {
+  const builtInMod = BUILT_IN_MOD_BUNDLE.mods.find((mod) => mod.id === REAL_WORLD_FILM_MOD_ID);
+  const storedMod = storedBundle.mods.find((mod) => mod.id === REAL_WORLD_FILM_MOD_ID);
+  if (!builtInMod || !storedMod || storedMod.version === builtInMod.version) return storedBundle;
+
+  const patchesByIdentity = new Map(
+    BUILT_IN_MOD_BUNDLE.patches.map((patch) => [getPatchIdentity(patch), patch])
+  );
+  for (const patch of storedBundle.patches) {
+    patchesByIdentity.set(getPatchIdentity(patch), patch);
+  }
+
+  const modsById = new Map(BUILT_IN_MOD_BUNDLE.mods.map((mod) => [mod.id, mod]));
+  for (const mod of storedBundle.mods) {
+    const baseMod = modsById.get(mod.id);
+    modsById.set(mod.id, baseMod
+      ? { ...mod, ...baseMod, enabled: mod.enabled, priority: mod.priority }
+      : mod);
+  }
+
+  return {
+    version: BUILT_IN_MOD_BUNDLE.version,
+    mods: Array.from(modsById.values()),
+    patches: Array.from(patchesByIdentity.values()),
+  };
+}
 
 let cached: ModBundle | null = null;
 let cachedSlot: string | null = null;
@@ -120,7 +171,9 @@ export function loadModBundleSlot(slotId: string, storage?: StorageLike): ModBun
 
     // Normalize and validate so malformed localStorage payloads can't corrupt gameplay.
     const validated = validateModBundle(parsed);
-    return validated.bundle;
+    return slotId === REAL_WORLD_FILM_DATABASE_SLOT
+      ? validateModBundle(mergeUpdatedBuiltInBundle(validated.bundle)).bundle
+      : validated.bundle;
   } catch {
     return slotId === REAL_WORLD_FILM_DATABASE_SLOT ? BUILT_IN_MOD_BUNDLE : createEmptyModBundle();
   }
@@ -177,6 +230,8 @@ export function saveModBundle(bundle: ModBundle, storage?: StorageLike): void {
 }
 
 export function deleteModSlot(slotId: string, storage?: StorageLike): void {
+  if (slotId === REAL_WORLD_FILM_DATABASE_SLOT) return;
+
   const store = getStore(storage);
   if (!store) return;
 

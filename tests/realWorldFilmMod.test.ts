@@ -5,8 +5,11 @@ import { getAwardShowsForYear } from '@/data/AwardsSchedule';
 import { getEffectiveFranchiseCharacterDB } from '@/data/FranchiseCharacterDB';
 import { getWorldFranchiseCatalog } from '@/data/FranchiseCatalog';
 import { getEffectiveParodyCharacterNameMap } from '@/data/ParodyCharacterNames';
-import { getEffectiveProviderDeals } from '@/data/ProviderDealsDatabase';
+import { getEffectiveProviderDeals, getStreamingProviders } from '@/data/ProviderDealsDatabase';
 import { getEffectiveStudioProfiles } from '@/data/StudioGenerator';
+import { getFestivalOptions } from '@/data/Festivals';
+import { MediaSourceGenerator } from '@/data/MediaSourceGenerator';
+import { generateInitialTalentPool } from '@/data/WorldGenerator';
 import { validateModBundle } from '@/game/modding/validation';
 import type { ModBundle } from '@/types/modding';
 import { applyPatchesByKey, getPatchesForEntity } from '@/utils/modding';
@@ -95,16 +98,44 @@ describe('Real-world film industry mod bundle', () => {
   it('loads the mod data into the game-facing catalog selectors', () => {
     const path = resolve(process.cwd(), 'examples', 'real-world-film-industry.mod.json');
     const bundle = JSON.parse(readFileSync(path, 'utf8')) as ModBundle;
+    const talentPool = applyPatchesByKey(
+      generateInitialTalentPool({ currentYear: 2024 }),
+      getPatchesForEntity(bundle, 'talent'),
+      (talent) => talent.id
+    );
     const franchises = applyPatchesByKey(
       getWorldFranchiseCatalog(999),
       getPatchesForEntity(bundle, 'franchise'),
       (franchise) => franchise.id
     );
 
+    expect(talentPool).toHaveLength(250);
+    expect(talentPool.some((talent) => talent.name === 'Marlon Brando')).toBe(true);
+    expect(talentPool.some((talent) => talent.name === 'Meryl Streep')).toBe(true);
+    expect(talentPool.some((talent) => talent.id.startsWith('core:'))).toBe(false);
+    expect(getEffectiveStudioProfiles(bundle)).toHaveLength(38);
     expect(getEffectiveStudioProfiles(bundle).some((studio) => studio.name === 'Studio Ghibli')).toBe(true);
+    expect(getEffectiveStudioProfiles(bundle).some((studio) => studio.name === 'Crimson Peak Entertainment')).toBe(false);
+    expect(getEffectiveProviderDeals(bundle)).toHaveLength(28);
     expect(getEffectiveProviderDeals(bundle).some((provider) => provider.id === 'iqiyi')).toBe(true);
+    expect(getStreamingProviders(bundle).some((provider) => provider.name === 'Netflix')).toBe(true);
+    expect(getStreamingProviders(bundle).some((provider) => provider.name === 'StreamFlix')).toBe(false);
+    const mediaSources = MediaSourceGenerator.generateMediaSources(bundle);
+    expect(mediaSources).toHaveLength(12);
+    expect(mediaSources.some((source) => source.name === 'Variety')).toBe(true);
+    expect(mediaSources.some((source) => source.name === 'Showbiz Ledger')).toBe(false);
+    expect(getAwardShowsForYear(2024, bundle)).toHaveLength(18);
     expect(getAwardShowsForYear(2024, bundle).some((show) => show.name === 'César Awards')).toBe(true);
+    expect(franchises).toHaveLength(51);
     expect(franchises.some((franchise) => franchise.title === 'Godzilla')).toBe(true);
+    expect(franchises.some((franchise) => franchise.title === 'Starlight Rebellion')).toBe(false);
+    const festivals = getFestivalOptions(bundle);
+    expect(festivals.map((festival) => festival.label)).toEqual([
+      'Cannes Film Festival',
+      'Sundance Film Festival',
+      'Venice International Film Festival',
+      'Toronto International Film Festival',
+    ]);
     expect(getEffectiveFranchiseCharacterDB(bundle)['One Piece']).toHaveLength(5);
     expect(getEffectiveParodyCharacterNameMap(bundle)['Pokémon']).toBeDefined();
   });

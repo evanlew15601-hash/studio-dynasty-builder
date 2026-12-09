@@ -45,7 +45,7 @@ Notes:
 
 Use the database editor's **Export selected mod** and **Install package** actions to share individual mods without replacing the rest of the active database. **Import database** and **Export database** transfer the complete database.
 
-The **Real-World Film Industry (Gift)** is included as its own selectable database. It does not replace or merge into the default or other databases.
+The **Real-World Film Industry (Gift)** is included as its own selectable database. Its talent, franchises, studios, awards, providers, media sources, and festivals use the real-world catalog instead of the default catalog. You can edit and save this database like other writable databases; use **Clear** to restore the bundled version. Existing saved edits are preserved when the bundled database is updated.
 
 In the Talent tab, **Import CSV** and **Export CSV** work with the currently filtered talent list, including demographics, optional source URLs, and actor/director skill ratings. CSV imports merge by talent ID and validate all rows before applying; imported changes remain drafts until saved.
 
