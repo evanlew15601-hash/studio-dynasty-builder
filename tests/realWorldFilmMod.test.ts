@@ -30,7 +30,7 @@ describe('Real-world film industry mod bundle', () => {
       return result;
     }, {});
 
-    expect(counts.talent).toBe(250);
+    expect(counts.talent).toBe(895);
     expect(counts.franchise).toBe(51);
     expect(counts.studioProfile).toBe(38);
     expect(counts.providerDeal).toBe(28);
@@ -48,12 +48,12 @@ describe('Real-world film industry mod bundle', () => {
     const talents = bundle.patches
       .filter((patch) => patch.entityType === 'talent')
       .map((patch) => patch.payload as Record<string, unknown>);
-    const marlonBrando = talents.find((person) => person.name === 'Marlon Brando');
+    const timotheeChalamet = talents.find((person) => person.name === 'Timothée Chalamet');
     const merylStreep = talents.find((person) => person.name === 'Meryl Streep');
 
-    expect(marlonBrando?.age).toBe(100);
-    expect(marlonBrando?.contractStatus).toBe('retired');
-    expect(merylStreep?.age).toBe(75);
+    expect(timotheeChalamet?.age).toBe(31);
+    expect(timotheeChalamet?.contractStatus).toBe('available');
+    expect(merylStreep?.age).toBe(77);
     expect(merylStreep?.contractStatus).toBe('available');
     expect(merylStreep?.actingSkills).toBeDefined();
 
@@ -61,30 +61,75 @@ describe('Real-world film industry mod bundle', () => {
       typeof person.marketValue === 'number' && person.marketValue <= 1000000
     );
     const subMillionActors = subMillionTalent.filter((person) => person.type === 'actor');
-    const subMillionDirectors = subMillionTalent.filter((person) => person.type === 'director');
 
-    expect(talents.filter((person) => person.type === 'actor')).toHaveLength(150);
-    expect(talents.filter((person) => person.type === 'director')).toHaveLength(100);
+    expect(talents.filter((person) => person.type === 'actor')).toHaveLength(576);
+    expect(talents.filter((person) => person.type === 'director')).toHaveLength(319);
+    expect(talents.filter((person) => person.type === 'actor' && Number(person.age) < 40).length).toBeGreaterThan(240);
+    const expandedRosterNames = [
+      'Jenna Ortega', 'Zendaya', 'Alia Bhatt', 'Kim Tae-ri', 'Ana de Armas',
+      'Nomzamo Mbatha', 'Tara Abboud', 'Davika Hoorne', 'Daniel Kwan',
+      'Rose Glass', 'Bi Gan', 'C.J. Obasi', 'Maryam Touzani', 'S. S. Rajamouli',
+      'Pedro Pascal', 'Margot Robbie', 'John Boyega', 'Gong Yoo', 'Zhang Ziyi',
+      'Priyanka Chopra', 'Shah Rukh Khan', 'Vijay', 'Wagner Moura', 'Mads Mikkelsen',
+      'Genevieve Nnaji', 'Hunter Schafer', 'Sreeleela', 'Anaswara Rajan',
+      'Ahn Hyo-seop', 'Makoto Shinkai', 'Mani Ratnam', 'Sharmeen Obaid-Chinoy',
+      'Tom Holland', 'Hailee Steinfeld', 'Angela Bassett', 'Gong Li', 'Mammootty',
+      'Ken Watanabe', 'Funke Akindele', 'Hande Erçel', 'Lily Gladstone',
+      'Dafne Keen', 'Mckenna Grace', 'Kit Connor', 'Xochitl Gomez',
+      'Paul Thomas Anderson', 'Sofia Coppola', 'Takashi Miike', 'Rajkumar Hirani',
+      'Mira Nair', 'Sarah Polley', 'Deepa Mehta',
+      'Julia Roberts', 'Jennifer Lawrence', 'Olivia Colman', 'Salma Hayek',
+      'Vijay Sethupathi', 'Jun Ji-hyun', 'Jackie Chan', 'Anamaria Vartolomei',
+      'Millie Bobby Brown', 'Jacob Tremblay', 'Lee Min-ho', 'Rukmini Vasanth',
+      'Martin McDonagh', 'Ann Hui', 'M. Night Shyamalan', 'Kiran Rao',
+      'Jafar Panahi', 'Kiyoshi Kurosawa',
+      'Matt Bomer', 'Oscar Isaac', 'Julia Garner', 'Emma Mackey', 'Fan Bingbing',
+      'Manoj Bajpayee', 'Jackie Appiah', 'Storm Reid', 'Auliʻi Cravalho',
+      'Kathryn Bernardo', 'Sajal Aly', 'Steven Soderbergh', 'Pete Docter',
+      'Naoko Yamada', 'Walter Salles', 'Mohammad Rasoulof', 'Aparna Sen',
+      'Shinichiro Watanabe',
+      'Benicio del Toro', 'Kate Winslet', 'Zoe Saldaña', 'Bryan Cranston',
+      'Jeremy Strong', 'Vicky Kaushal', 'Madhuri Dixit', 'IU', 'Yang Zi',
+      'Nadine Lustre', 'Sola Sobowale', 'Nurgül Yeşilçay', 'Sam Raimi',
+      'James Wan', 'Phil Lord', 'Na Hong-jin', 'Tsui Hark', 'Lana Wachowski',
+    ];
+    const rosterNames = new Set(talents.map((person) => String(person.name)));
+    expect(expandedRosterNames.every((name) => rosterNames.has(name))).toBe(true);
+    expect(talents.find((person) => person.name === 'Anaswara Rajan')?.age).toBe(24);
+    expect(talents.find((person) => person.name === 'Hunter Schafer')?.age).toBe(28);
+    expect(talents.find((person) => person.name === 'Mckenna Grace')?.age).toBe(20);
+    expect(talents.find((person) => person.name === 'Xochitl Gomez')?.age).toBe(20);
+    expect(talents.find((person) => person.name === 'Jacob Tremblay')?.age).toBe(20);
+    expect(talents.find((person) => person.name === 'Millie Bobby Brown')?.age).toBe(22);
+    expect(talents.find((person) => person.name === 'Chloe Coleman')?.age).toBe(18);
+    expect(talents.find((person) => person.name === 'Ariana Greenblatt')?.age).toBe(19);
+    expect(talents.every((person) => person.contractStatus === 'available')).toBe(true);
+    const replacedDeceasedNames = [
+      'Marlon Brando', 'Humphrey Bogart', 'James Stewart', 'Katharine Hepburn',
+      'Audrey Hepburn', 'Sidney Poitier', 'Carrie Fisher', 'Alfred Hitchcock',
+      'Stanley Kubrick', 'Akira Kurosawa', 'Ingmar Bergman', 'Federico Fellini',
+      'Satyajit Ray', 'Jean-Luc Godard', 'Yasujiro Ozu',
+    ];
+    expect(talents.some((person) => replacedDeceasedNames.includes(String(person.name)))).toBe(false);
     expect(talents.every((person) =>
       typeof person.sourceUrl === 'string' && person.sourceUrl.startsWith('https://en.wikipedia.org/wiki/')
     )).toBe(true);
     expect(talents.some((person) =>
       typeof person.name === 'string' && /anonymous|placeholder/i.test(person.name)
     )).toBe(false);
-    expect(subMillionTalent).toHaveLength(69);
+    expect(subMillionTalent.length).toBeGreaterThan(10);
     expect(subMillionTalent.every((person) =>
       typeof person.name === 'string' && !/anonymous|placeholder/i.test(person.name)
     )).toBe(true);
-    expect(subMillionActors).toHaveLength(49);
-    expect(subMillionDirectors).toHaveLength(20);
+    expect(subMillionActors.length).toBeGreaterThan(10);
     expect(subMillionTalent.every((person) =>
       person.isNotable === true
     )).toBe(true);
-    expect(subMillionTalent.every((person) =>
-      typeof person.reputation === 'number' && person.reputation >= 35 && person.reputation <= 60
-    )).toBe(true);
     expect(subMillionTalent.some((person) =>
-      typeof person.marketValue === 'number' && person.marketValue < 300000
+      typeof person.reputation === 'number' && person.reputation <= 50
+    )).toBe(true);
+    expect(subMillionActors.some((person) =>
+      typeof person.marketValue === 'number' && person.marketValue < 500000
     )).toBe(true);
     const gretaLee = talents.find((person) => person.name === 'Greta Lee');
     expect(gretaLee?.reputation).toBeLessThan(80);
@@ -93,6 +138,54 @@ describe('Real-world film industry mod bundle', () => {
     if (typeof gretaLeeMarketValue === 'number') {
       expect(gretaLeeMarketValue).toBeGreaterThan(1000000);
     }
+  });
+
+  it('balances talent ratings and seeds sourced pre-game film history', () => {
+    const path = resolve(process.cwd(), 'examples', 'real-world-film-industry.mod.json');
+    const bundle = JSON.parse(readFileSync(path, 'utf8')) as ModBundle;
+    const talents = bundle.patches
+      .filter((patch) => patch.entityType === 'talent')
+      .map((patch) => patch.payload as Record<string, unknown>);
+    const median = (values: number[]) => values.slice().sort((a, b) => a - b)[Math.floor(values.length / 2)];
+    const actors = talents.filter((person) => person.type === 'actor');
+    const directors = talents.filter((person) => person.type === 'director');
+    const actorReputations = actors.map((person) => Number(person.reputation));
+    const directorReputations = directors.map((person) => Number(person.reputation));
+    const actorMarketValues = actors.map((person) => Number(person.marketValue));
+    const directorMarketValues = directors.map((person) => Number(person.marketValue));
+    const filmography = talents.flatMap((person) =>
+      Array.isArray(person.filmography) ? person.filmography as Array<Record<string, unknown>> : []
+    );
+    const awards = talents.flatMap((person) =>
+      Array.isArray(person.awards) ? person.awards as Array<Record<string, unknown>> : []
+    );
+    const tomHolland = talents.find((person) => person.name === 'Tom Holland');
+    const tomHollandFilmography = (tomHolland?.filmography ?? []) as Array<Record<string, unknown>>;
+    const timothee = talents.find((person) => person.name === 'Timothée Chalamet');
+    const actingSkills = Object.values((timothee?.actingSkills ?? {}) as Record<string, number>);
+
+    expect(median(actorReputations)).toBeGreaterThanOrEqual(75);
+    expect(median(actorReputations)).toBeLessThanOrEqual(82);
+    expect(median(directorReputations)).toBeGreaterThanOrEqual(75);
+    expect(median(directorReputations)).toBeLessThanOrEqual(84);
+    expect(median(actorMarketValues)).toBeGreaterThan(2000000);
+    expect(median(actorMarketValues)).toBeLessThan(4000000);
+    expect(median(directorMarketValues)).toBeGreaterThan(4000000);
+    expect(median(directorMarketValues)).toBeLessThan(5500000);
+    expect(Math.max(...actorMarketValues)).toBeLessThanOrEqual(5000000);
+    expect(Math.max(...directorMarketValues)).toBeLessThanOrEqual(8000000);
+    expect(new Set(actingSkills).size).toBeGreaterThan(6);
+
+    expect(talents.filter((person) => typeof person.wikidataId === 'string').length).toBeGreaterThan(500);
+    expect(filmography.length).toBeGreaterThan(1000);
+    expect(awards.length).toBeGreaterThan(80);
+    expect(filmography.every((credit) =>
+      Number(credit.year) < 2026 && String(credit.sourceUrl).startsWith('https://www.wikidata.org/wiki/Q')
+    )).toBe(true);
+    expect(awards.every((award) =>
+      Number(award.year) < 2026 && String(award.sourceUrl).startsWith('https://www.wikidata.org/wiki/Q')
+    )).toBe(true);
+    expect(tomHollandFilmography.some((credit) => credit.title === 'Uncharted' && credit.year === 2022)).toBe(true);
   });
 
   it('loads the mod data into the game-facing catalog selectors', () => {
@@ -109,10 +202,12 @@ describe('Real-world film industry mod bundle', () => {
       (franchise) => franchise.id
     );
 
-    expect(talentPool).toHaveLength(250);
-    expect(talentPool.some((talent) => talent.name === 'Marlon Brando')).toBe(true);
+    expect(talentPool).toHaveLength(895);
+    expect(talentPool.some((talent) => talent.name === 'Timothée Chalamet')).toBe(true);
+    expect(talentPool.some((talent) => talent.name === 'Marlon Brando')).toBe(false);
     expect(talentPool.some((talent) => talent.name === 'Meryl Streep')).toBe(true);
     expect(talentPool.some((talent) => talent.id.startsWith('core:'))).toBe(false);
+    expect(talentPool.filter((talent) => talent.type === 'actor').slice(0, 20).every((talent) => talent.age < 40)).toBe(true);
     expect(getEffectiveStudioProfiles(bundle)).toHaveLength(38);
     expect(getEffectiveStudioProfiles(bundle).some((studio) => studio.name === 'Studio Ghibli')).toBe(true);
     expect(getEffectiveStudioProfiles(bundle).some((studio) => studio.name === 'Crimson Peak Entertainment')).toBe(false);

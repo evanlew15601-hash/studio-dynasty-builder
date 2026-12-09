@@ -18,10 +18,12 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { AIStudioManager } from './AIStudioManager';
-import type { TalentCommitment, TalentPerson } from '@/types/game';
+import type { TalentPerson } from '@/types/game';
 import { Calendar, Clock, Star, Film, DollarSign, User } from 'lucide-react';
 import { TalentPortrait } from '@/components/ui/talent-portrait';
+import { Input } from '@/components/ui/input';
 import { useUiStore } from '@/game/uiStore';
+import { filterTalentMarketplace, getTalentMarketplaceStatus } from '@/utils/talentMarketplaceFilters';
 
 const EMPTY_SHORTLISTED_IDS: string[] = [];
 
@@ -44,6 +46,7 @@ export const TalentMarketplace: React.FC<TalentMarketplaceProps> = ({
   const toggleShortlist = useGameStore((s) => s.toggleShortlist);
   const [showAvailableOnly, setShowAvailableOnly] = useState(false);
   const [selectedRole, setSelectedRole] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   // commitments now memoized above
   const [resetAiConfirmOpen, setResetAiConfirmOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
@@ -60,69 +63,26 @@ export const TalentMarketplace: React.FC<TalentMarketplaceProps> = ({
 // **CHECKPOINT 2 FIXED**: Memoized commitments (fixes infinite re-render)
   const commitments = useMemo(() => AIStudioManager.getAllCommitments(), [currentWeek, currentYear]);
 
-// **CHECKPOINT 2 FIXED**: Pure filtering logic (memoized)
-  const getFilteredTalentLogic = useCallback((
-    talentList: TalentPerson[],
-    roleFilter: string,
-    availableOnly: boolean,
-    currentCommitments: TalentCommitment[],
-    currWeek: number,
-    currYear: number
-  ) => {
-    let filtered = [...talentList];
-
-    // Filter by role if specified
-    if (roleFilter !== 'all') {
-      filtered = filtered.filter(t => 
-        (t.specialties as string[])?.includes(roleFilter) || 
-        (t.specialties as string[])?.some(s => s.toLowerCase().includes(roleFilter.toLowerCase()))
-      );
-    }
-
-    // Filter by availability if requested
-    if (availableOnly) {
-      const currentAbsWeek = (currYear * 52) + currWeek;
-      filtered = filtered.filter(t => {
-        const commitment = currentCommitments.find(c => 
-          c.talentId === t.id && currentAbsWeek >= c.startAbsWeek && currentAbsWeek <= c.endAbsWeek
-        );
-        return !commitment;
-      });
-    }
-
-    return filtered;
-  }, []);
-
-  const filteredTalent = useMemo(() => 
-    getFilteredTalentLogic(talent, selectedRole, showAvailableOnly, commitments, currentWeek, currentYear),
-    [talent, selectedRole, showAvailableOnly, commitments, currentWeek, currentYear, getFilteredTalentLogic]
+  const filteredTalent = useMemo(
+    () => filterTalentMarketplace(
+      talent,
+      selectedRole,
+      showAvailableOnly,
+      commitments,
+      currentWeek,
+      currentYear,
+      searchQuery
+    ),
+    [talent, selectedRole, showAvailableOnly, commitments, currentWeek, currentYear, searchQuery]
   );
 
-// **CHECKPOINT 2 FIXED**: Memoized status (useCallback)
-  const getTalentStatus = useCallback((talentId: string) => {
-    const commitment = commitments.find(c => 
-      c.talentId === talentId && 
-      ((currentYear * 52) + currentWeek) >= c.startAbsWeek && 
-      ((currentYear * 52) + currentWeek) <= c.endAbsWeek
-    );
-    
-    if (!commitment) {
-      return {
-        status: 'available',
-        message: 'Available for casting',
-        color: 'green'
-      } as const;
-    }
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [selectedRole, showAvailableOnly, searchQuery]);
 
-    const currentAbsWeek = (currentYear * 52) + currentWeek;
-    const weeksRemaining = Math.max(0, commitment.endAbsWeek - currentAbsWeek);
-    return {
-      status: 'busy' as const,
-      message: `Filming "${commitment.studio}" (${weeksRemaining} weeks remaining)`,
-      color: 'red' as const,
-      commitment
-    };
-  }, [commitments, currentWeek, currentYear]);
+  const getTalentStatus = useCallback((talentId: string) => {
+    return getTalentMarketplaceStatus(talentId, talent, commitments, currentWeek, currentYear);
+  }, [commitments, currentWeek, currentYear, talent]);
 
 // **CHECKPOINT 2 FIXED**: Memoized filmography (useCallback)
   const getTalentFilmography = useCallback((talentId: string) => {
@@ -195,6 +155,14 @@ export const TalentMarketplace: React.FC<TalentMarketplaceProps> = ({
               <option value="producer">Producers</option>
             </select>
 
+            <Input
+              aria-label="Search talent"
+              placeholder="Search talent by name, country, or specialty"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              className="w-full sm:w-72"
+            />
+
             <div className="text-sm text-muted-foreground">
               Showing {paginatedTalent.length} of {filteredTalent.length} talent (page {currentPage + 1})
             </div>
@@ -257,7 +225,7 @@ export const TalentMarketplace: React.FC<TalentMarketplaceProps> = ({
                     variant={status.status === 'available' ? 'default' : 'secondary'}
                     className={status.status === 'available' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}
                   >
-                    {status.status === 'available' ? 'Available' : 'Busy'}
+                    {status.label}
                   </Badge>
                 </div>
 

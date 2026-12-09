@@ -199,6 +199,7 @@ export interface TalentPerson {
   race?: Race;
   nationality?: string;
   sourceUrl?: string;
+  wikidataId?: string;
   experience: number;
   reputation: number;
   marketValue: number;
@@ -272,6 +273,7 @@ export interface TalentPerson {
     role: string;
     year?: number;
     boxOffice?: number;
+    sourceUrl?: string;
   }>;
 }
 
@@ -1429,6 +1431,7 @@ export interface StudioAward {
   projectId: string;
   /** Optional: allows seeding historical awards without creating full Project objects. */
   projectTitle?: string;
+  sourceUrl?: string;
   category: string;
   ceremony: string;
   year: number;

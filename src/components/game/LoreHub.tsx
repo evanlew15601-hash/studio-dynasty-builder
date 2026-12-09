@@ -231,8 +231,8 @@ const TalentEncyclopedia: React.FC<{ talent: TalentPerson[] }> = ({ talent }) =>
                                 <div className="font-medium">
                                   {(a.year ? `${a.year} ` : '') + (a.ceremony || 'Award')} — {a.category || 'Award'}
                                 </div>
-                                {(a.projectTitle || a.projectId) && (
-                                  <div className="text-muted-foreground text-xs">{a.projectTitle || a.projectId}</div>
+                                {a.projectTitle && (
+                                  <div className="text-muted-foreground text-xs">{a.projectTitle}</div>
                                 )}
                               </div>
                             ))}

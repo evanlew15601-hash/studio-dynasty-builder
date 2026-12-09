@@ -29,35 +29,43 @@ export function getBuiltInRealWorldFilmBundle(): ModBundle {
   return BUILT_IN_MOD_BUNDLE;
 }
 
-const patchKeyFields: Record<string, string> = {
-  talent: 'id',
-  franchise: 'id',
-  publicDomainIP: 'id',
-  providerDeal: 'id',
-  awardShow: 'id',
-  studioProfile: 'name',
-  mediaSource: 'id',
-};
-
-function getPatchIdentity(patch: ModBundle['patches'][number]): string {
-  const payload = patch.payload && typeof patch.payload === 'object' && !Array.isArray(patch.payload)
-    ? patch.payload as Record<string, unknown>
-    : undefined;
-  const keyField = patchKeyFields[patch.entityType];
-  const key = patch.target ?? (keyField ? payload?.[keyField] : undefined) ?? patch.id;
-  return `${patch.modId}:${patch.entityType}:${String(key)}`;
-}
+const replacedTalentIds = new Set([
+  'real-marlon-brando',
+  'real-humphrey-bogart',
+  'real-james-stewart',
+  'real-katharine-hepburn',
+  'real-audrey-hepburn',
+  'real-sidney-poitier',
+  'real-carrie-fisher',
+  'real-jack-nicholson',
+  'real-daniel-day-lewis',
+  'real-stanley-kubrick',
+  'real-alfred-hitchcock',
+  'real-akira-kurosawa',
+  'real-ingmar-bergman',
+  'real-federico-fellini',
+  'real-satyajit-ray',
+  'real-jean-luc-godard',
+  'real-yasujiro-ozu',
+]);
 
 function mergeUpdatedBuiltInBundle(storedBundle: ModBundle): ModBundle {
   const builtInMod = BUILT_IN_MOD_BUNDLE.mods.find((mod) => mod.id === REAL_WORLD_FILM_MOD_ID);
   const storedMod = storedBundle.mods.find((mod) => mod.id === REAL_WORLD_FILM_MOD_ID);
   if (!builtInMod || !storedMod || storedMod.version === builtInMod.version) return storedBundle;
 
-  const patchesByIdentity = new Map(
-    BUILT_IN_MOD_BUNDLE.patches.map((patch) => [getPatchIdentity(patch), patch])
+  const patchesById = new Map(
+    BUILT_IN_MOD_BUNDLE.patches.map((patch) => [patch.id, patch])
   );
   for (const patch of storedBundle.patches) {
-    patchesByIdentity.set(getPatchIdentity(patch), patch);
+    if (patch.modId === REAL_WORLD_FILM_MOD_ID && patch.entityType === 'talent') {
+      const payload = patch.payload && typeof patch.payload === 'object' && !Array.isArray(patch.payload)
+        ? patch.payload as Record<string, unknown>
+        : undefined;
+      const talentId = String(patch.target ?? payload?.id ?? '');
+      if (replacedTalentIds.has(talentId)) continue;
+    }
+    patchesById.set(patch.id, patch);
   }
 
   const modsById = new Map(BUILT_IN_MOD_BUNDLE.mods.map((mod) => [mod.id, mod]));
@@ -71,7 +79,7 @@ function mergeUpdatedBuiltInBundle(storedBundle: ModBundle): ModBundle {
   return {
     version: BUILT_IN_MOD_BUNDLE.version,
     mods: Array.from(modsById.values()),
-    patches: Array.from(patchesByIdentity.values()),
+    patches: Array.from(patchesById.values()),
   };
 }
 

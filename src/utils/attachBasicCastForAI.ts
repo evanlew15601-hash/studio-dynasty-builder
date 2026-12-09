@@ -7,9 +7,15 @@ export function attachBasicCastForAI(project: Project, talentPool: TalentPerson[
   try {
     if (!project.script) return project;
 
-    const existingCharacters = project.script.characters || [];
-    const existingCast = project.cast || [];
-    const existingCrew = project.crew || [];
+    const activeTalent = talentPool.filter(t => t.contractStatus !== 'retired');
+    const activeTalentIds = new Set(activeTalent.map(t => t.id));
+    const existingCharacters = (project.script.characters || []).map(c =>
+      c.assignedTalentId && !activeTalentIds.has(c.assignedTalentId)
+        ? { ...c, assignedTalentId: undefined }
+        : c
+    );
+    const existingCast = (project.cast || []).filter(c => !c.talentId || activeTalentIds.has(c.talentId));
+    const existingCrew = (project.crew || []).filter(c => !c.talentId || activeTalentIds.has(c.talentId));
 
     const hasDirector =
       existingCrew.some(c => c.role.toLowerCase().includes('director') && !!c.talentId) ||
@@ -30,10 +36,10 @@ export function attachBasicCastForAI(project: Project, talentPool: TalentPerson[
       return project;
     }
 
-    const directors = talentPool.filter(t => t.type === 'director');
-    const actors = talentPool.filter(t => t.type === 'actor');
+    const directors = activeTalent.filter(t => t.type === 'director');
+    const actors = activeTalent.filter(t => t.type === 'actor');
 
-    const getTalentById = (id?: string) => talentPool.find(t => t.id === id);
+    const getTalentById = (id?: string) => activeTalent.find(t => t.id === id);
 
     const existingDirectorId =
       existingCrew.find(c => c.role.toLowerCase().includes('director'))?.talentId ||
@@ -226,7 +232,7 @@ export function attachBasicCastForAI(project: Project, talentPool: TalentPerson[
 
     // Star power: derive from top-2 cast fame to make fame actually matter in outcomes.
     const castFame = cast
-      .map(c => talentPool.find(t => t.id === c.talentId))
+      .map(c => activeTalent.find(t => t.id === c.talentId))
       .filter(Boolean)
       .map(t => (t!.fame ?? Math.min(100, Math.round(t!.reputation || 50))));
 

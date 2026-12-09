@@ -474,7 +474,7 @@ export const TalentBiographySystem: React.FC<TalentBiographyProps> = ({ gameStat
                             <p className="font-medium">
                               {a.year} {a.ceremony} — {a.category}
                             </p>
-                            <p className="text-sm text-muted-foreground">{a.projectTitle || a.projectId}</p>
+                            {a.projectTitle && <p className="text-sm text-muted-foreground">{a.projectTitle}</p>}
                           </div>
                         ))}
                     </div>

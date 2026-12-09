@@ -210,8 +210,8 @@ export const TalentProfileDialog: React.FC = () => {
                             <div className="font-medium">
                               {(a.year ? `${a.year} ` : '') + (a.ceremony || 'Award')} — {a.category || 'Award'}
                             </div>
-                            {(a.projectTitle || a.projectId) && (
-                              <div className="text-muted-foreground">{a.projectTitle || a.projectId}</div>
+                            {a.projectTitle && (
+                              <div className="text-muted-foreground">{a.projectTitle}</div>
                             )}
                           </div>
                         ))}

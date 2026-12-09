@@ -74,6 +74,39 @@ function makeBaseProject(): Project {
 }
 
 describe('attachBasicCastForAI', () => {
+  it('does not cast retired talent in current AI releases', () => {
+    const retiredActor = makeTalent({
+      id: 'marlon-brando',
+      name: 'Marlon Brando',
+      contractStatus: 'retired',
+    });
+    const talent = [
+      retiredActor,
+      makeTalent({ id: 'director', type: 'director' }),
+      makeTalent({ id: 'actor-1' }),
+      makeTalent({ id: 'actor-2' }),
+      makeTalent({ id: 'actor-3' }),
+    ];
+    const project = makeBaseProject();
+    project.cast = [{ talentId: retiredActor.id, role: 'Lead Actor' } as any];
+    project.script!.characters = [{
+      id: 'retired-lead',
+      name: 'Lead',
+      importance: 'lead',
+      requiredType: 'actor',
+      assignedTalentId: retiredActor.id,
+    } as any];
+
+    const updated = attachBasicCastForAI(project, talent);
+    const assignedIds = [
+      ...(updated.cast || []).map((member) => member.talentId),
+      ...(updated.crew || []).map((member) => member.talentId),
+      ...(updated.script?.characters || []).map((character) => character.assignedTalentId),
+    ];
+
+    expect(assignedIds).not.toContain(retiredActor.id);
+  });
+
   it('uses a stable game-week date for contract terms (no wall-clock Date)', () => {
     const talent: TalentPerson[] = [
       makeTalent({ id: 'd1', type: 'director', name: 'Director', gender: 'Female' }),

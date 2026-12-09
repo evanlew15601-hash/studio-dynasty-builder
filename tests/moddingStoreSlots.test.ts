@@ -114,14 +114,38 @@ describe('moddingStore slots (default read-only)', () => {
     expect(franchisePatch).toBeDefined();
     if (!franchisePatch) return;
 
+    const target = (franchisePatch.payload as { id: string }).id;
+    const oldDeceasedTalentPatch = {
+      id: 'talent-marlon-brando',
+      modId: 'real-world-film-industry',
+      entityType: 'talent',
+      op: 'insert',
+      payload: { id: 'real-marlon-brando', name: 'Marlon Brando', type: 'actor', contractStatus: 'retired' },
+    } as const;
+    const oldInactiveTalentPatch = {
+      id: 'talent-jack-nicholson',
+      modId: 'real-world-film-industry',
+      entityType: 'talent',
+      op: 'insert',
+      payload: { id: 'real-jack-nicholson', name: 'Jack Nicholson', type: 'actor', contractStatus: 'available' },
+    } as const;
+    const franchiseEditPatch = {
+      id: `franchise:real-world-film-industry:${target}`,
+      modId: 'real-world-film-industry',
+      entityType: 'franchise',
+      op: 'update',
+      target,
+      payload: { title: 'User Franchise Edit' },
+    } as const;
     const staleBundle: ModBundle = {
       ...currentBundle,
-      mods: currentBundle.mods.map((mod) => ({ ...mod, version: '1.0.0' })),
-      patches: currentBundle.patches
-        .filter((patch) => patch.entityType !== 'mediaSource')
-        .map((patch) => patch.id === franchisePatch.id
-          ? { ...patch, payload: { ...(patch.payload as Record<string, unknown>), title: 'User Franchise Edit' } }
-          : patch),
+      mods: currentBundle.mods.map((mod) => ({ ...mod, version: '1.2.0' })),
+      patches: [
+        ...currentBundle.patches.filter((patch) => patch.entityType !== 'mediaSource'),
+        oldDeceasedTalentPatch,
+        oldInactiveTalentPatch,
+        franchiseEditPatch,
+      ],
     };
     store.setItem(
       'studio-magnate-mod-bundle-v1:real-world-film-industry',
@@ -129,9 +153,25 @@ describe('moddingStore slots (default read-only)', () => {
     );
 
     const migrated = loadModBundleSlot('real-world-film-industry', store);
-    expect(migrated.mods[0]?.version).toBe('1.1.0');
+    expect(migrated.mods[0]?.version).toBe('1.9.0');
     expect(migrated.patches.filter((patch) => patch.entityType === 'mediaSource')).toHaveLength(12);
-    expect(migrated.patches.find((patch) => patch.id === franchisePatch.id)?.payload).toMatchObject({
+    expect(migrated.patches.some((patch) =>
+      patch.entityType === 'talent' && (patch.payload as { id?: string }).id === 'real-marlon-brando'
+    )).toBe(false);
+    expect(migrated.patches.some((patch) =>
+      patch.entityType === 'talent' && (patch.payload as { id?: string }).id === 'real-jack-nicholson'
+    )).toBe(false);
+    expect(migrated.patches.some((patch) => patch.id === franchisePatch.id)).toBe(true);
+    const migratedFranchises = applyPatchesByKey(
+      getWorldFranchiseCatalog(999),
+      getPatchesForEntity(migrated, 'franchise'),
+      (franchise) => franchise.id
+    );
+    expect(migratedFranchises.find((franchise) => franchise.id === target)?.title).toBe('User Franchise Edit');
+    expect(migrated.patches.some((patch) => patch.id === franchiseEditPatch.id)).toBe(true);
+    expect(migratedFranchises.some((franchise) => franchise.title === 'Starlight Rebellion')).toBe(false);
+    expect(migratedFranchises.some((franchise) => franchise.id === target)).toBe(true);
+    expect(migratedFranchises.find((franchise) => franchise.id === target)).toMatchObject({
       title: 'User Franchise Edit',
     });
   });
