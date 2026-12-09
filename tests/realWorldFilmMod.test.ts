@@ -114,6 +114,12 @@ describe('Real-world film industry mod bundle', () => {
     expect(talents.every((person) =>
       typeof person.sourceUrl === 'string' && person.sourceUrl.startsWith('https://en.wikipedia.org/wiki/')
     )).toBe(true);
+    expect(talents.every((person) =>
+      typeof person.biography === 'string'
+      && person.biography.trim().length > 30
+      && !/intentionally contains no copied biographical prose/i.test(person.biography)
+    )).toBe(true);
+    expect(new Set(talents.map((person) => person.biography)).size).toBeGreaterThan(700);
     expect(talents.some((person) =>
       typeof person.name === 'string' && /anonymous|placeholder/i.test(person.name)
     )).toBe(false);
@@ -215,6 +221,8 @@ describe('Real-world film industry mod bundle', () => {
     expect(getEffectiveProviderDeals(bundle).some((provider) => provider.id === 'iqiyi')).toBe(true);
     expect(getStreamingProviders(bundle).some((provider) => provider.name === 'Netflix')).toBe(true);
     expect(getStreamingProviders(bundle).some((provider) => provider.name === 'StreamFlix')).toBe(false);
+    const streamingShares = getStreamingProviders(bundle).reduce((total, provider) => total + provider.marketShare, 0);
+    expect(streamingShares).toBe(100);
     const mediaSources = MediaSourceGenerator.generateMediaSources(bundle);
     expect(mediaSources).toHaveLength(12);
     expect(mediaSources.some((source) => source.name === 'Variety')).toBe(true);

@@ -5,19 +5,7 @@ import { getModBundle } from '@/utils/moddingStore';
 
 export type DealKind = 'streaming' | 'cable';
 
-export type ProviderId =
-  | 'streamflix'
-  | 'primewave'
-  | 'streamhub'
-  | 'magicstream'
-  | 'orchardstream'
-  | 'premiumstream'
-  | 'amotion'
-  | 'flux'
-  | 'dynamite'
-  | 'unity'
-  | 'sciwave'
-  | 'chronicle';
+export type ProviderId = string;
 
 export interface ProviderDealProfile {
   id: ProviderId;

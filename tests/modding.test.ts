@@ -13,12 +13,31 @@ import {
   getPatchesForEntity,
   mergeModPackage,
 } from '@/utils/modding';
+import { parseProviderDealCsv } from '@/utils/providerDealCsv';
 
 function makeEmptyMods(): ModBundle {
   return { version: 1, mods: [], patches: [] };
 }
 
 describe('mod patch overlay (Option A)', () => {
+  it('accepts custom provider IDs in provider deal CSV imports', () => {
+    const result = parseProviderDealCsv([
+      'id,dealKind,name,marketShare,averageRate,bonusMultiplier',
+      'custom-network,cable,Custom Network,12,1750000,1.1',
+    ].join('\n'));
+
+    expect(result.errors).toEqual([]);
+    expect(result.updates).toHaveLength(1);
+    expect(result.updates[0]).toMatchObject({
+      id: 'custom-network',
+      dealKind: 'cable',
+      name: 'Custom Network',
+      marketShare: 12,
+      averageRate: 1750000,
+      bonusMultiplier: 1.1,
+    });
+  });
+
   it('exports one mod and installs it without replacing unrelated mods', () => {
     const current: ModBundle = {
       version: 1,

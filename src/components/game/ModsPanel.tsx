@@ -1916,6 +1916,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!isEditorDataReady) return;
 
     let next = ensureMod(bundle, modId);
+    const baseIds = new Set(baseProviderDeals.map((provider) => provider.id));
 
     for (const base of baseProviderDeals) {
       const edited = providerEdits[base.id] ?? base;
@@ -1933,6 +1934,25 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
         target: base.id,
         payload: stripUndefined(edited),
       });
+    }
+
+    for (const [id, edited] of Object.entries(providerEdits)) {
+      if (baseIds.has(id)) continue;
+      const patchId = `providerDeal:${modId}:${id}`;
+      next = upsertPatch(next, {
+        id: patchId,
+        modId,
+        entityType: 'providerDeal',
+        op: 'insert',
+        target: id,
+        payload: stripUndefined(edited),
+      });
+    }
+
+    for (const patch of next.patches || []) {
+      if (patch.modId !== modId || patch.entityType !== 'providerDeal' || patch.op !== 'insert') continue;
+      const target = String(patch.target || '');
+      if (!baseIds.has(target) && !providerEdits[target]) next = removePatch(next, patch.id);
     }
 
     syncFromBundle(next);

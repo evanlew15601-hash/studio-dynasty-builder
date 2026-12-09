@@ -1,4 +1,4 @@
-import { PROVIDER_DEALS, type ProviderDealProfile, type ProviderId } from '@/data/ProviderDealsDatabase';
+import type { ProviderDealProfile, ProviderId } from '@/data/ProviderDealsDatabase';
 import type { Genre } from '@/types/game';
 import { parseCsv, toCsv } from '@/utils/csv';
 
@@ -27,7 +27,6 @@ const headers = [
   'expectations.subscriberGrowthRate',
 ];
 
-const providerIds = new Set(PROVIDER_DEALS.map((provider) => provider.id));
 const genres = new Set<Genre>([
   'action',
   'adventure',
@@ -101,8 +100,8 @@ export function parseProviderDealCsv(text: string): {
       continue;
     }
     seenIds.add(id);
-    if (!providerIds.has(id as ProviderId)) {
-      errors.push(`Row ${rowNumber}: unknown provider id "${id}"`);
+    if (!/^[a-z0-9][a-z0-9._-]*$/i.test(id)) {
+      errors.push(`Row ${rowNumber}: invalid provider id "${id}"`);
       continue;
     }
 
