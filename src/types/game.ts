@@ -198,6 +198,7 @@ export interface TalentPerson {
   gender?: Gender;
   race?: Race;
   nationality?: string;
+  sourceUrl?: string;
   experience: number;
   reputation: number;
   marketValue: number;

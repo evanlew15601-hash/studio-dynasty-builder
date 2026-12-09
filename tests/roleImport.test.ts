@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Franchise, GameState, Script } from '@/types/game';
 import type { ModBundle } from '@/types/modding';
@@ -119,6 +121,40 @@ describe('importRolesForScript', () => {
 
     const importedAgain = importRolesForScript({ ...script, characters: imported }, gameState);
     expect(importedAgain).toHaveLength(imported.length);
+  });
+
+  it('imports the real-world mod franchise cast using its canonical character names', () => {
+    const bundlePath = resolve(process.cwd(), 'examples', 'real-world-film-industry.mod.json');
+    mockedBundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as ModBundle;
+
+    const franchise: Franchise = {
+      id: 'rw-star-wars',
+      title: 'Star Wars',
+      originDate: '1977-05-25',
+      creatorStudioId: 'lucasfilm-disney',
+      genre: ['sci-fi'],
+      tone: 'epic',
+      parodySource: 'Star Wars',
+      entries: [],
+      status: 'active',
+      franchiseTags: [],
+      culturalWeight: 88,
+      cost: 50_000_000,
+    };
+    const gameState = makeBaseGameState({ franchises: [franchise] });
+    const script = makeBaseScript({
+      sourceType: 'franchise',
+      franchiseId: franchise.id,
+      characters: [],
+    });
+
+    const imported = importRolesForScript(script, gameState);
+    const importedNames = imported.map((character) => character.name);
+
+    expect(importedNames).toContain('Luke Skywalker');
+    expect(importedNames).toContain('Leia Organa');
+    expect(importedNames).toContain('Darth Vader');
+    expect(importedNames).not.toContain('Lead');
   });
 
   it('applies modded parody name mappings when importing franchise roles', () => {

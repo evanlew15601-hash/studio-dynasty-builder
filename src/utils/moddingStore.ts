@@ -1,6 +1,7 @@
 import type { ModBundle } from '@/types/modding';
 import { validateModBundle } from '@/game/modding/validation';
 import { createEmptyModBundle } from '@/utils/modding';
+import realWorldFilmIndustryMod from '../../examples/real-world-film-industry.mod.json';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -13,11 +14,22 @@ const ACTIVE_SLOT_KEY = 'studio-magnate-mod-active-slot-v1';
 const SLOTS_KEY = 'studio-magnate-mod-slots-v1';
 
 const DEFAULT_SLOT = 'default';
+export const REAL_WORLD_FILM_DATABASE_SLOT = 'real-world-film-industry';
 
 const keyForSlot = (slotId: string) => (slotId === DEFAULT_SLOT ? STORAGE_KEY : `${STORAGE_KEY}:${slotId}`);
 
+const builtInModValidation = validateModBundle(realWorldFilmIndustryMod);
+if (!builtInModValidation.valid) {
+  throw new Error(`Built-in Real-World Film Industry mod is invalid: ${builtInModValidation.errors.join('; ')}`);
+}
+const BUILT_IN_MOD_BUNDLE = builtInModValidation.bundle;
+
 let cached: ModBundle | null = null;
 let cachedSlot: string | null = null;
+
+export function getModSlotLabel(slotId: string): string {
+  return slotId === REAL_WORLD_FILM_DATABASE_SLOT ? 'Real-World Film Industry (Gift)' : slotId;
+}
 
 export function invalidateModBundleCache(): void {
   cached = null;
@@ -30,16 +42,16 @@ function getStore(storage?: StorageLike): StorageLike | undefined {
 
 export function listModSlots(storage?: StorageLike): string[] {
   const store = getStore(storage);
-  if (!store) return [DEFAULT_SLOT];
+  if (!store) return [DEFAULT_SLOT, REAL_WORLD_FILM_DATABASE_SLOT];
 
   try {
     const raw = store.getItem(SLOTS_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
     const slots = Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string' && !!s.trim()) : [];
-    const uniq = Array.from(new Set([DEFAULT_SLOT, ...slots]));
+    const uniq = Array.from(new Set([DEFAULT_SLOT, REAL_WORLD_FILM_DATABASE_SLOT, ...slots]));
     return uniq;
   } catch {
-    return [DEFAULT_SLOT];
+    return [DEFAULT_SLOT, REAL_WORLD_FILM_DATABASE_SLOT];
   }
 }
 
@@ -48,7 +60,7 @@ function saveSlotRegistry(slots: string[], storage?: StorageLike): void {
   if (!store) return;
 
   try {
-    store.setItem(SLOTS_KEY, JSON.stringify(Array.from(new Set([DEFAULT_SLOT, ...slots]))));
+    store.setItem(SLOTS_KEY, JSON.stringify(Array.from(new Set([DEFAULT_SLOT, REAL_WORLD_FILM_DATABASE_SLOT, ...slots]))));
   } catch {
     // ignore storage failures (e.g., third-party iframe restrictions)
   }
@@ -98,11 +110,11 @@ export function setActiveModSlot(slotId: string, storage?: StorageLike): void {
 
 export function loadModBundleSlot(slotId: string, storage?: StorageLike): ModBundle {
   const store = getStore(storage);
-  if (!store) return createEmptyModBundle();
+  if (!store) return slotId === REAL_WORLD_FILM_DATABASE_SLOT ? BUILT_IN_MOD_BUNDLE : createEmptyModBundle();
 
   try {
     const raw = store.getItem(keyForSlot(slotId));
-    if (!raw) return createEmptyModBundle();
+    if (!raw) return slotId === REAL_WORLD_FILM_DATABASE_SLOT ? BUILT_IN_MOD_BUNDLE : createEmptyModBundle();
 
     const parsed = JSON.parse(raw) as unknown;
 
@@ -110,7 +122,7 @@ export function loadModBundleSlot(slotId: string, storage?: StorageLike): ModBun
     const validated = validateModBundle(parsed);
     return validated.bundle;
   } catch {
-    return createEmptyModBundle();
+    return slotId === REAL_WORLD_FILM_DATABASE_SLOT ? BUILT_IN_MOD_BUNDLE : createEmptyModBundle();
   }
 }
 
@@ -194,6 +206,6 @@ export function clearModBundle(storage?: StorageLike): void {
 
   store.removeItem?.(keyForSlot(slot));
 
-  cached = createEmptyModBundle();
+  cached = slot === REAL_WORLD_FILM_DATABASE_SLOT ? BUILT_IN_MOD_BUNDLE : createEmptyModBundle();
   cachedSlot = slot;
 }

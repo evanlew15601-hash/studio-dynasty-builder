@@ -19,7 +19,7 @@ const recordEntityTypes = new Set([
   'playerCircleDramaEvent',
   'playerCircleDramaMedia',
 ]);
-const arrayPayloadEntityTypes = new Set(['franchiseRoleSet']);
+const arrayPayloadEntityTypes = new Set(['franchiseRoleSet', 'franchiseCharacterDb']);
 const entityKeyFields: Record<string, string> = {
   talent: 'id',
   franchise: 'id',

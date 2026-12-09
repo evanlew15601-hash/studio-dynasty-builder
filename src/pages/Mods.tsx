@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 import { DatabaseManagerDialog } from '@/components/game/DatabaseManagerDialog';
 import { ModsPanel } from '@/components/game/ModsPanel';
-import { getActiveModSlot, listModSlots, setActiveModSlot } from '@/utils/moddingStore';
+import { getActiveModSlot, getModSlotLabel, listModSlots, setActiveModSlot } from '@/utils/moddingStore';
 
 const Mods = () => {
   const [databaseSlot, setDatabaseSlot] = useState(() => getActiveModSlot());
@@ -64,7 +64,7 @@ const Mods = () => {
                 <SelectContent>
                   {listModSlots().map((slot) => (
                     <SelectItem key={slot} value={slot}>
-                      {slot}
+                      {getModSlotLabel(slot)}
                     </SelectItem>
                   ))}
                 </SelectContent>

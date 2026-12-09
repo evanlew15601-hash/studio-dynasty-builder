@@ -16,7 +16,7 @@ import { DatabaseManagerDialog } from '@/components/game/DatabaseManagerDialog';
 import { SupabaseConfigDialog } from '@/components/game/SupabaseConfigDialog';
 import { getSupabaseConfigStatus } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
-import { getActiveModSlot, listModSlots, setActiveModSlot } from '@/utils/moddingStore';
+import { getActiveModSlot, getModSlotLabel, listModSlots, setActiveModSlot } from '@/utils/moddingStore';
 import { getStoredUiSkinId, setUiSkin, UI_SKINS, type UiSkinId } from '@/utils/uiSkins';
 
 interface GameLandingProps {
@@ -206,7 +206,7 @@ export const GameLanding: React.FC<GameLandingProps> = ({
                       <SelectContent>
                         {listModSlots().map((slot) => (
                           <SelectItem key={slot} value={slot}>
-                            {slot}
+                            {getModSlotLabel(slot)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -518,7 +518,7 @@ export const GameLanding: React.FC<GameLandingProps> = ({
                     <SelectContent className="bg-popover border-border">
                       {listModSlots().map((slot) => (
                         <SelectItem key={slot} value={slot} className="text-foreground hover:bg-accent/20">
-                          {slot}
+                          {getModSlotLabel(slot)}
                         </SelectItem>
                       ))}
                     </SelectContent>

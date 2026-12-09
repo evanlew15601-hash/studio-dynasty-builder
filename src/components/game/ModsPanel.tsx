@@ -50,13 +50,32 @@ import {
   normalizeModBundle,
 } from '@/utils/modding';
 import { parseCsv, toCsv } from '@/utils/csv';
+import { parseFranchiseCsv, serializeFranchiseCsv } from '@/utils/franchiseCsv';
 import { parseTalentCsv, serializeTalentCsv } from '@/utils/talentCsv';
+import {
+  isCompleteStudioProfileCsvUpdate,
+  parseStudioProfileCsv,
+  serializeStudioProfileCsv,
+} from '@/utils/studioProfileCsv';
+import { parseAwardShowCsv, serializeAwardShowCsv } from '@/utils/awardShowCsv';
+import { parseProviderDealCsv, serializeProviderDealCsv } from '@/utils/providerDealCsv';
+import {
+  parseMediaTemplateCsv,
+  serializeMediaTemplateCsv,
+  type MediaTemplateCsvGroup,
+} from '@/utils/mediaTemplateCsv';
+import {
+  parseFranchiseCharacterCsv,
+  serializeFranchiseCharacterCsv,
+} from '@/utils/franchiseCharacterCsv';
+import { parseFranchiseRoleCsv, serializeFranchiseRoleCsv } from '@/utils/franchiseRoleCsv';
+import { parseParodyNameCsv, serializeParodyNameCsv } from '@/utils/parodyNameCsv';
 import {
   ACTING_SKILL_LABELS,
   DIRECTING_SKILL_LABELS,
   buildTalentSkills,
 } from '@/utils/talentSkills';
-import { clearModBundle, getActiveModSlot, getModBundle, listModSlots, saveModBundle, setActiveModSlot } from '@/utils/moddingStore';
+import { clearModBundle, getActiveModSlot, getModBundle, getModSlotLabel, listModSlots, saveModBundle, setActiveModSlot } from '@/utils/moddingStore';
 import { DatabaseManagerDialog } from './DatabaseManagerDialog';
 
 const ENTITY_TYPES = MOD_ENTITY_TYPES;
@@ -210,6 +229,22 @@ function makeDefaultTalentEdit(id: string, name = 'New Talent'): TalentEdit {
   };
 }
 
+function makeDefaultFranchiseEdit(id: string, title = 'New Franchise'): Franchise {
+  return {
+    id,
+    title,
+    originDate: new Date().toISOString().slice(0, 10),
+    creatorStudioId: 'world',
+    genre: [],
+    tone: 'serious',
+    entries: [],
+    status: 'active',
+    franchiseTags: [],
+    culturalWeight: 50,
+    cost: 0,
+  };
+}
+
 function splitCsv(value: string): string[] {
   return value
     .split(',')
@@ -293,7 +328,15 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const importPackageRef = useRef<HTMLInputElement | null>(null);
   const importPublicDomainCsvRef = useRef<HTMLInputElement | null>(null);
   const importMediaSourceCsvRef = useRef<HTMLInputElement | null>(null);
+  const importFranchiseCsvRef = useRef<HTMLInputElement | null>(null);
   const importTalentCsvRef = useRef<HTMLInputElement | null>(null);
+  const importStudioProfileCsvRef = useRef<HTMLInputElement | null>(null);
+  const importAwardShowCsvRef = useRef<HTMLInputElement | null>(null);
+  const importProviderDealCsvRef = useRef<HTMLInputElement | null>(null);
+  const importMediaTemplateCsvRef = useRef<HTMLInputElement | null>(null);
+  const importFranchiseCharacterCsvRef = useRef<HTMLInputElement | null>(null);
+  const importParodyNameCsvRef = useRef<HTMLInputElement | null>(null);
+  const importFranchiseRoleCsvRef = useRef<HTMLInputElement | null>(null);
 
   const [bundle, setBundle] = useState<ModBundle>(() => getModBundle());
   const [raw, setRaw] = useState<string>(() => JSON.stringify(getModBundle(), null, 2));
@@ -364,8 +407,10 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [publicDomainEdits, setPublicDomainEdits] = useState<Record<string, PublicDomainIP>>({});
   const [publicDomainCharactersKey, setPublicDomainCharactersKey] = useState<string>('pd-1');
   const [roleSetKey, setRoleSetKey] = useState<string>(() => Object.keys(FRANCHISE_ROLE_SETS)[0] ?? 'Star Saga');
+  const [newRoleSetKey, setNewRoleSetKey] = useState('');
   const [roleSetRows, setRoleSetRows] = useState<ScriptCharacter[]>([]);
   const [characterDbKey, setCharacterDbKey] = useState<string>(() => Object.keys(FRANCHISE_CHARACTER_DB)[0] ?? 'Star Saga');
+  const [newCharacterDbKey, setNewCharacterDbKey] = useState('');
   const [characterDbRows, setCharacterDbRows] = useState<FranchiseCharacterDef[]>([]);
   const [talentSearch, setTalentSearch] = useState('');
   const [talentEdits, setTalentEdits] = useState<Record<string, TalentEdit>>({});
@@ -382,6 +427,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const [mediaHeadlineTemplateEdits, setMediaHeadlineTemplateEdits] = useState<Record<string, string[]>>({});
   const [mediaContentTemplateEdits, setMediaContentTemplateEdits] = useState<Record<string, string[]>>({});
   const [parodyNamesKey, setParodyNamesKey] = useState<string>(() => Object.keys(PARODY_CHARACTER_NAME_MAP)[0] ?? 'Star Saga');
+  const [newParodyNamesKey, setNewParodyNamesKey] = useState('');
   const [parodyByCharacterIdRows, setParodyByCharacterIdRows] = useState<NameMappingRow[]>([]);
   const [parodyByTemplateIdRows, setParodyByTemplateIdRows] = useState<NameMappingRow[]>([]);
 
@@ -709,6 +755,33 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       patches: (bundle.patches || []).filter((p) => p.modId === modId),
     } as ModBundle;
   }, [bundle.mods, bundle.patches, editorModId]);
+
+  const roleSetKeys = useMemo(() => {
+    const patches = getPatchesForEntity(editorBundle, 'franchiseRoleSet');
+    const patched = applyPatchesToRecord(FRANCHISE_ROLE_SETS, patches);
+    return Array.from(new Set([
+      ...Object.keys(patched),
+      ...patches.map((patch) => patch.target).filter((target): target is string => !!target),
+    ])).sort((a, b) => a.localeCompare(b));
+  }, [editorBundle]);
+
+  const characterDbKeys = useMemo(() => {
+    const patches = getPatchesForEntity(editorBundle, 'franchiseCharacterDb');
+    const patched = applyPatchesToRecord(FRANCHISE_CHARACTER_DB, patches);
+    return Array.from(new Set([
+      ...Object.keys(patched),
+      ...patches.map((patch) => patch.target).filter((target): target is string => !!target),
+    ])).sort((a, b) => a.localeCompare(b));
+  }, [editorBundle]);
+
+  const parodyNameKeys = useMemo(() => {
+    const patches = getPatchesForEntity(editorBundle, 'parodyCharacterNames');
+    const patched = applyPatchesToRecord(PARODY_CHARACTER_NAME_MAP, patches);
+    return Array.from(new Set([
+      ...Object.keys(patched),
+      ...patches.map((patch) => patch.target).filter((target): target is string => !!target),
+    ])).sort((a, b) => a.localeCompare(b));
+  }, [editorBundle]);
 
   const selectedDramaConfig = useMemo(
     () => getPlayerCircleDramaConfig({ mods: editorBundle }),
@@ -1108,6 +1181,29 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     setRoleSetRows((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const handleResetRoleSet = () => {
+    const patched = applyPatchesToRecord(
+      FRANCHISE_ROLE_SETS as any,
+      getPatchesForEntity(editorBundle, 'franchiseRoleSet')
+    ) as Record<string, ScriptCharacter[]>;
+    setRoleSetRows(stripUndefined(patched[roleSetKey] ?? (FRANCHISE_ROLE_SETS as any)[roleSetKey] ?? []));
+  };
+
+  const handleAddRoleSetKey = () => {
+    const key = newRoleSetKey.trim();
+    if (!key) {
+      toast({ title: 'Missing source key', description: 'Enter a parody source key first.', variant: 'destructive' });
+      return;
+    }
+    if (roleSetKeys.includes(key) || key === roleSetKey) {
+      toast({ title: 'Already exists', description: `Role set "${key}" already exists.`, variant: 'destructive' });
+      return;
+    }
+    setRoleSetRows([]);
+    setRoleSetKey(key);
+    setNewRoleSetKey('');
+  };
+
   const updateCharacterRow = (idx: number, updates: Partial<FranchiseCharacterDef>) => {
     setCharacterDbRows((prev) => {
       const next = prev.slice();
@@ -1143,6 +1239,29 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const handleDeleteCharacterRow = (idx: number) => {
     setCharacterDbRows((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleResetCharacterDb = () => {
+    const patched = applyPatchesToRecord(
+      FRANCHISE_CHARACTER_DB as any,
+      getPatchesForEntity(editorBundle, 'franchiseCharacterDb')
+    ) as Record<string, FranchiseCharacterDef[]>;
+    setCharacterDbRows(stripUndefined(patched[characterDbKey] ?? (FRANCHISE_CHARACTER_DB as any)[characterDbKey] ?? []));
+  };
+
+  const handleAddCharacterDbKey = () => {
+    const key = newCharacterDbKey.trim();
+    if (!key) {
+      toast({ title: 'Missing franchise key', description: 'Enter a franchise key first.', variant: 'destructive' });
+      return;
+    }
+    if (characterDbKeys.includes(key) || key === characterDbKey) {
+      toast({ title: 'Already exists', description: `Character database "${key}" already exists.`, variant: 'destructive' });
+      return;
+    }
+    setCharacterDbRows([]);
+    setCharacterDbKey(key);
+    setNewCharacterDbKey('');
   };
 
   const updateTalent = (id: string, updates: Partial<TalentEdit>) => {
@@ -1190,19 +1309,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
 
   const addFranchiseProfile = () => {
     const id = `custom:franchise:${Date.now()}`;
-    const franchise: Franchise = {
-      id,
-      title: 'New Franchise',
-      originDate: new Date().toISOString().slice(0, 10),
-      creatorStudioId: 'world',
-      genre: [],
-      tone: 'serious',
-      entries: [],
-      status: 'active',
-      franchiseTags: [],
-      culturalWeight: 50,
-      cost: 0,
-    };
+    const franchise = makeDefaultFranchiseEdit(id);
     setFranchiseEdits((prev) => ({ ...prev, [id]: franchise }));
     setFranchiseSearch('');
   };
@@ -1569,6 +1676,22 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   const handleDeleteParodyByCharacterIdRow = (idx: number) => setParodyByCharacterIdRows((prev) => prev.filter((_, i) => i !== idx));
   const handleDeleteParodyByTemplateIdRow = (idx: number) => setParodyByTemplateIdRows((prev) => prev.filter((_, i) => i !== idx));
 
+  const handleAddParodyNamesKey = () => {
+    const key = newParodyNamesKey.trim();
+    if (!key) {
+      toast({ title: 'Missing source key', description: 'Enter a parody source key first.', variant: 'destructive' });
+      return;
+    }
+    if (parodyNameKeys.includes(key) || key === parodyNamesKey) {
+      toast({ title: 'Already exists', description: `Parody name map "${key}" already exists.`, variant: 'destructive' });
+      return;
+    }
+    setParodyByCharacterIdRows([]);
+    setParodyByTemplateIdRows([]);
+    setParodyNamesKey(key);
+    setNewParodyNamesKey('');
+  };
+
   const updateAwardShow = (id: string, updates: Partial<AwardShowDefinition>) => {
     setAwardShowEdits((prev) => {
       const base = prev[id] ?? (AWARD_SHOWS.find((s) => s.id === id) as AwardShowDefinition);
@@ -1760,19 +1883,19 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!modId) return;
     if (!isEditorDataReady) return;
 
-    const base = (FRANCHISE_ROLE_SETS as any)[roleSetKey] ?? [];
+    const base = FRANCHISE_ROLE_SETS[roleSetKey];
     const edited = roleSetRows;
     const patchId = `franchiseRoleSet:${modId}:${roleSetKey}`;
 
     let next = ensureMod(bundle, modId);
-    if (deepEqual(stripUndefined(base), stripUndefined(edited))) {
+    if ((base && deepEqual(stripUndefined(base), stripUndefined(edited))) || (!base && edited.length === 0)) {
       next = removePatch(next, patchId);
     } else {
       next = upsertPatch(next, {
         id: patchId,
         modId,
         entityType: 'franchiseRoleSet',
-        op: 'update',
+        op: base ? 'update' : 'insert',
         target: roleSetKey,
         payload: stripUndefined(edited),
       });
@@ -1787,19 +1910,19 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!modId) return;
     if (!isEditorDataReady) return;
 
-    const base = (FRANCHISE_CHARACTER_DB as any)[characterDbKey] ?? [];
+    const base = FRANCHISE_CHARACTER_DB[characterDbKey];
     const edited = characterDbRows;
     const patchId = `franchiseCharacterDb:${modId}:${characterDbKey}`;
 
     let next = ensureMod(bundle, modId);
-    if (deepEqual(stripUndefined(base), stripUndefined(edited))) {
+    if ((base && deepEqual(stripUndefined(base), stripUndefined(edited))) || (!base && edited.length === 0)) {
       next = removePatch(next, patchId);
     } else {
       next = upsertPatch(next, {
         id: patchId,
         modId,
         entityType: 'franchiseCharacterDb',
-        op: 'update',
+        op: base ? 'update' : 'insert',
         target: characterDbKey,
         payload: stripUndefined(edited),
       });
@@ -2131,7 +2254,8 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!modId) return;
     if (!isEditorDataReady) return;
 
-    const base = (PARODY_CHARACTER_NAME_MAP as any)[parodyNamesKey] ?? ({} as ParodyCharacterNameMapEntry);
+    const baseEntry = PARODY_CHARACTER_NAME_MAP[parodyNamesKey];
+    const base = baseEntry ?? {};
     const nextByCharacterId = nameRecordFromRows(parodyByCharacterIdRows);
     const nextByTemplateId = nameRecordFromRows(parodyByTemplateIdRows);
 
@@ -2155,7 +2279,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
         id: patchId,
         modId,
         entityType: 'parodyCharacterNames',
-        op: 'update',
+        op: baseEntry ? 'update' : 'insert',
         target: parodyNamesKey,
         payload: stripUndefined(patchPayload),
       });
@@ -2419,6 +2543,307 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       });
   }, [providerEdits, providerKind, providerSearch]);
 
+  const handleExportMediaTemplateCsv = () => {
+    try {
+      const groups: MediaTemplateCsvGroup[] = [];
+      for (const key of mediaTemplateKeys) {
+        const headlines = mediaHeadlineTemplateEdits[key] ?? baseMediaHeadlineTemplates[key];
+        const content = mediaContentTemplateEdits[key] ?? baseMediaContentTemplates[key];
+        if (headlines !== undefined) groups.push({ type: 'headline', key, templates: headlines });
+        if (content !== undefined) groups.push({ type: 'content', key, templates: content });
+      }
+      downloadTextFile(`media-templates-${activeSlot}.csv`, serializeMediaTemplateCsv(groups), 'text/csv');
+    } catch (error) {
+      console.error('Failed to export media template CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export media template CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportMediaTemplateCsvClick = () => {
+    importMediaTemplateCsvRef.current?.click();
+  };
+
+  const handleImportMediaTemplateCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseMediaTemplateCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Media template CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.groups.length) {
+          toast({ title: 'No media templates found', description: 'The CSV has headers but no template rows.', variant: 'destructive' });
+          return;
+        }
+
+        setMediaHeadlineTemplateEdits((previous) => {
+          const next = { ...previous };
+          for (const group of result.groups) {
+            if (group.type === 'headline') next[group.key] = group.templates;
+          }
+          return next;
+        });
+        setMediaContentTemplateEdits((previous) => {
+          const next = { ...previous };
+          for (const group of result.groups) {
+            if (group.type === 'content') next[group.key] = group.templates;
+          }
+          return next;
+        });
+        setMediaTemplateKey(result.groups[0].key);
+        toast({
+          title: 'Imported',
+          description: `Replaced ${result.groups.length} media template group(s). Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import media template CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
+  const handleExportFranchiseCharacterCsv = () => {
+    try {
+      downloadTextFile(
+        `franchise-characters-${activeSlot}.csv`,
+        serializeFranchiseCharacterCsv(characterDbRows),
+        'text/csv'
+      );
+    } catch (error) {
+      console.error('Failed to export franchise character CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export franchise character CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportFranchiseCharacterCsvClick = () => {
+    importFranchiseCharacterCsvRef.current?.click();
+  };
+
+  const handleImportFranchiseCharacterCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseFranchiseCharacterCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Franchise character CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.characters.length) {
+          toast({ title: 'No characters found', description: 'The CSV has headers but no character rows.', variant: 'destructive' });
+          return;
+        }
+
+        setCharacterDbRows(result.characters);
+        toast({
+          title: 'Imported',
+          description: `Replaced ${result.characters.length} character row(s) for "${characterDbKey}". Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import franchise character CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
+  const handleExportParodyNameCsv = () => {
+    try {
+      downloadTextFile(
+        `parody-names-${activeSlot}.csv`,
+        serializeParodyNameCsv({
+          byCharacterId: nameRecordFromRows(parodyByCharacterIdRows),
+          byTemplateId: nameRecordFromRows(parodyByTemplateIdRows),
+        }),
+        'text/csv'
+      );
+    } catch (error) {
+      console.error('Failed to export parody name CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export parody name CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportParodyNameCsvClick = () => {
+    importParodyNameCsvRef.current?.click();
+  };
+
+  const handleImportParodyNameCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseParodyNameCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Parody name CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        const hasCharacterMap = result.entry.byCharacterId !== undefined;
+        const hasTemplateMap = result.entry.byTemplateId !== undefined;
+        if (!hasCharacterMap && !hasTemplateMap) {
+          toast({ title: 'No mappings found', description: 'The CSV has headers but no mapping rows.', variant: 'destructive' });
+          return;
+        }
+
+        if (hasCharacterMap) setParodyByCharacterIdRows(nameRowsFromRecord(result.entry.byCharacterId));
+        if (hasTemplateMap) setParodyByTemplateIdRows(nameRowsFromRecord(result.entry.byTemplateId));
+        toast({
+          title: 'Imported',
+          description: `Replaced the included mapping sets for "${parodyNamesKey}". Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import parody name CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
+  const handleExportFranchiseRoleCsv = () => {
+    try {
+      downloadTextFile(
+        `franchise-roles-${activeSlot}.csv`,
+        serializeFranchiseRoleCsv(roleSetRows),
+        'text/csv'
+      );
+    } catch (error) {
+      console.error('Failed to export franchise role CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export franchise role CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportFranchiseRoleCsvClick = () => {
+    importFranchiseRoleCsvRef.current?.click();
+  };
+
+  const handleImportFranchiseRoleCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseFranchiseRoleCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Franchise role CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.roles.length) {
+          toast({ title: 'No roles found', description: 'The CSV has headers but no role rows.', variant: 'destructive' });
+          return;
+        }
+
+        const existingById = new Map(roleSetRows.map((role) => [role.id, role]));
+        setRoleSetRows(result.roles.map((role) => {
+          const existing = existingById.get(role.id);
+          return stripUndefined(existing ? { ...existing, ...role } : role);
+        }));
+        toast({
+          title: 'Imported',
+          description: `Replaced ${result.roles.length} role row(s) for "${roleSetKey}". Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import franchise role CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
+  const handleExportProviderDealCsv = () => {
+    try {
+      const profiles = filteredProviders.map((provider) => providerEdits[provider.id] ?? provider);
+      downloadTextFile(`providers-${providerKind}-${activeSlot}.csv`, serializeProviderDealCsv(profiles), 'text/csv');
+    } catch (error) {
+      console.error('Failed to export provider deal CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export provider deal CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportProviderDealCsvClick = () => {
+    importProviderDealCsvRef.current?.click();
+  };
+
+  const handleImportProviderDealCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseProviderDealCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Provider CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.updates.length) {
+          toast({ title: 'No provider rows found', description: 'The CSV has headers but no provider profiles.', variant: 'destructive' });
+          return;
+        }
+
+        const incompatible = result.updates.find((update) => {
+          const base = baseProvidersById.get(update.id);
+          return !base || base.dealKind !== providerKind || (update.dealKind && update.dealKind !== base.dealKind);
+        });
+        if (incompatible) {
+          toast({
+            title: 'Provider type mismatch',
+            description: `"${incompatible.id}" must remain in its original type and match the selected ${providerKind} tab.`,
+            variant: 'destructive',
+          });
+          return;
+        }
+
+        setProviderEdits((previous) => {
+          const next = { ...previous };
+          for (const update of result.updates) {
+            const existing = next[update.id] ?? baseProvidersById.get(update.id);
+            if (!existing) continue;
+            const { requirements, expectations, ...profile } = update;
+            next[update.id] = stripUndefined({
+              ...existing,
+              ...profile,
+              requirements: { ...existing.requirements, ...requirements },
+              expectations: { ...existing.expectations, ...expectations },
+            });
+          }
+          return next;
+        });
+        toast({
+          title: 'Imported',
+          description: `Merged ${result.updates.length} provider profile(s). Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import provider deal CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
   const selectedProvider = providerEdits[selectedProviderId] ?? baseProvidersById.get(selectedProviderId);
 
   const publicDomainIPsForEditor = useMemo(() => {
@@ -2521,7 +2946,21 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
             const base = baseTalentById.get(update.id);
             const existing = next[update.id] ??
               (base ? pickTalentEdit(base) : makeDefaultTalentEdit(update.id, update.name || 'Imported Talent'));
-            next[update.id] = stripUndefined({ ...existing, ...update });
+            const { actingSkills: importedActingSkills, directingSkills: importedDirectingSkills, ...profileUpdate } = update;
+            const merged: TalentEdit = { ...existing, ...profileUpdate };
+            if (importedActingSkills) {
+              merged.actingSkills = {
+                ...(existing.actingSkills ?? buildTalentSkills('actor', existing, update.id)),
+                ...importedActingSkills,
+              };
+            }
+            if (importedDirectingSkills) {
+              merged.directingSkills = {
+                ...(existing.directingSkills ?? buildTalentSkills('director', existing, update.id)),
+                ...importedDirectingSkills,
+              };
+            }
+            next[update.id] = stripUndefined(merged);
           }
           return next;
         });
@@ -2543,6 +2982,60 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     return franchises.filter((franchise) => `${franchise.id} ${franchise.title}`.toLowerCase().includes(q));
   }, [franchiseEdits, franchiseSearch]);
 
+  const handleExportFranchiseCsv = () => {
+    try {
+      downloadTextFile(`franchises-${activeSlot}.csv`, serializeFranchiseCsv(filteredFranchises), 'text/csv');
+    } catch (error) {
+      console.error('Failed to export franchise CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export franchise CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportFranchiseCsvClick = () => {
+    importFranchiseCsvRef.current?.click();
+  };
+
+  const handleImportFranchiseCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseFranchiseCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Franchise CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.updates.length) {
+          toast({ title: 'No franchise rows found', description: 'The CSV has headers but no franchise rows.', variant: 'destructive' });
+          return;
+        }
+
+        setFranchiseEdits((previous) => {
+          const next = { ...previous };
+          for (const update of result.updates) {
+            const existing = next[update.id] ?? baseFranchiseById.get(update.id) ??
+              makeDefaultFranchiseEdit(update.id, update.title || 'Imported Franchise');
+            next[update.id] = stripUndefined({ ...existing, ...update });
+          }
+          return next;
+        });
+        toast({
+          title: 'Imported',
+          description: `Merged ${result.updates.length} franchise profile(s). Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import franchise CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
   const studiosForEditor = useMemo(() => {
     return Object.values(studioEdits)
       .slice()
@@ -2555,6 +3048,136 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
     if (!q) return list;
     return list.filter((s) => s.name.toLowerCase().includes(q));
   }, [isEditorDataReady, studioSearch, studiosForEditor]);
+
+  const handleExportStudioProfileCsv = () => {
+    try {
+      downloadTextFile(`studio-profiles-${activeSlot}.csv`, serializeStudioProfileCsv(filteredStudios), 'text/csv');
+    } catch (error) {
+      console.error('Failed to export studio profile CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export studio profile CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportStudioProfileCsvClick = () => {
+    importStudioProfileCsvRef.current?.click();
+  };
+
+  const handleImportStudioProfileCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseStudioProfileCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Studio profile CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.updates.length) {
+          toast({ title: 'No studio rows found', description: 'The CSV has headers but no studio profiles.', variant: 'destructive' });
+          return;
+        }
+
+        const requiredForNew: Array<keyof StudioProfile> = [
+          'personality',
+          'budget',
+          'reputation',
+          'specialties',
+          'businessTendency',
+          'riskTolerance',
+          'releaseFrequency',
+          'brandIdentity',
+        ];
+        const missing = result.updates.flatMap((update) => {
+          if (studioEdits[update.name] || baseStudioByName.has(update.name)) return [];
+          return requiredForNew.filter((field) => update[field] === undefined).map((field) => `${update.name}: ${field}`);
+        });
+        if (missing.length) {
+          toast({
+            title: 'New studio profiles are incomplete',
+            description: `Provide all required fields for new profiles: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` (+${missing.length - 3} more)` : ''}.`,
+            variant: 'destructive',
+          });
+          return;
+        }
+
+        setStudioEdits((previous) => {
+          const next = { ...previous };
+          for (const update of result.updates) {
+            const existing = next[update.name] ?? baseStudioByName.get(update.name);
+            if (existing) {
+              next[update.name] = stripUndefined({ ...existing, ...update });
+            } else if (isCompleteStudioProfileCsvUpdate(update)) {
+              next[update.name] = stripUndefined(update);
+            }
+          }
+          return next;
+        });
+        toast({
+          title: 'Imported',
+          description: `Merged ${result.updates.length} studio profile(s). Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import studio profile CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
+
+  const handleExportAwardShowCsv = () => {
+    try {
+      downloadTextFile(`award-shows-${activeSlot}.csv`, serializeAwardShowCsv(filteredAwardShows), 'text/csv');
+    } catch (error) {
+      console.error('Failed to export award show CSV', error);
+      toast({ title: 'Export failed', description: 'Could not export award show CSV.', variant: 'destructive' });
+    }
+  };
+
+  const handleImportAwardShowCsvClick = () => {
+    importAwardShowCsvRef.current?.click();
+  };
+
+  const handleImportAwardShowCsv: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    file.text()
+      .then((text) => {
+        const result = parseAwardShowCsv(text);
+        if (result.errors.length) {
+          toast({
+            title: 'Award show CSV validation failed',
+            description: `${result.errors[0]}${result.errors.length > 1 ? ` (+${result.errors.length - 1} more)` : ''}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+        if (!result.shows.length) {
+          toast({ title: 'No award shows found', description: 'The CSV has headers but no award show rows.', variant: 'destructive' });
+          return;
+        }
+
+        setAwardShowEdits((previous) => {
+          const next = { ...previous };
+          for (const show of result.shows) next[show.id] = stripUndefined(show);
+          return next;
+        });
+        toast({
+          title: 'Imported',
+          description: `Replaced ${result.shows.length} award show definition(s) by ID. Click Apply changes to stage them in this mod.`,
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to import award show CSV', error);
+        toast({ title: 'Import failed', description: 'Could not read the selected CSV file.', variant: 'destructive' });
+      });
+  };
 
   const mediaTemplateKeys = useMemo(() => {
     return Array.from(
@@ -2821,7 +3444,11 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
   };
 
   const handleResetParodyNames = () => {
-    const base = (PARODY_CHARACTER_NAME_MAP as any)[parodyNamesKey] ?? ({} as ParodyCharacterNameMapEntry);
+    const patched = applyPatchesToRecord(
+      PARODY_CHARACTER_NAME_MAP as any,
+      getPatchesForEntity(editorBundle, 'parodyCharacterNames')
+    ) as Record<string, ParodyCharacterNameMapEntry>;
+    const base = patched[parodyNamesKey] ?? ({} as ParodyCharacterNameMapEntry);
     setParodyByCharacterIdRows(nameRowsFromRecord(base.byCharacterId));
     setParodyByTemplateIdRows(nameRowsFromRecord(base.byTemplateId));
   };
@@ -2951,7 +3578,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                 <SelectContent>
                   {listModSlots().map((slot) => (
                     <SelectItem key={slot} value={slot}>
-                      {slot}
+                      {getModSlotLabel(slot)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -2989,7 +3616,15 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
       <CardContent className="space-y-4">
         <Input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportFile} />
         <Input ref={importPackageRef} type="file" accept="application/json,.json" className="hidden" onChange={handleInstallPackage} />
+        <Input ref={importFranchiseCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportFranchiseCsv} />
         <Input ref={importTalentCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportTalentCsv} />
+        <Input ref={importStudioProfileCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportStudioProfileCsv} />
+        <Input ref={importAwardShowCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportAwardShowCsv} />
+        <Input ref={importProviderDealCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportProviderDealCsv} />
+        <Input ref={importMediaTemplateCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportMediaTemplateCsv} />
+        <Input ref={importFranchiseCharacterCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportFranchiseCharacterCsv} />
+        <Input ref={importParodyNameCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportParodyNameCsv} />
+        <Input ref={importFranchiseRoleCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportFranchiseRoleCsv} />
         <Input ref={importMediaSourceCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportMediaSourcesCsv} />
         <Input ref={importPublicDomainCsvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={handleImportPublicDomainCsv} />
 
@@ -3194,10 +3829,21 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                   <div className="text-sm text-muted-foreground">
                     Networks & streaming platforms: <span className="font-medium text-foreground">{changedProviderCount}</span> changed
                   </div>
-                  <Button size="sm" onClick={applyProviderEdits} disabled={!isEditorDataReady}>
-                    Apply changes
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportProviderDealCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportProviderDealCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
+                    <Button size="sm" onClick={applyProviderEdits} disabled={!isEditorDataReady}>
+                      Apply changes
+                    </Button>
+                  </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  CSV list fields use <code>|</code>. Imports merge by provider ID and must match the selected platform/network type.
+                </p>
 
                 <Tabs value={providerKind} onValueChange={(value) => handleProviderKindChange(value as DealKind)}>
                   <TabsList>
@@ -3655,14 +4301,26 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     Franchise Role Set: <span className="font-medium text-foreground">{isEditorDataReady ? (roleSetIsChanged ? 'changed' : 'no changes') : 'loading'}</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportFranchiseRoleCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportFranchiseRoleCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
                     <Button size="sm" variant="secondary" onClick={handleAddRoleRow}>
                       Add role
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleResetRoleSet}>
+                      Reset view
                     </Button>
                     <Button size="sm" onClick={applyRoleSetEdits} disabled={!isEditorDataReady}>
                       Apply changes
                     </Button>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  CSV replaces the role rows for the selected parody source. Use <code>|</code> for traits; relationships use a JSON array.
+                </p>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -3672,13 +4330,23 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
-                        {Object.keys(FRANCHISE_ROLE_SETS).map((k) => (
+                        {roleSetKeys.map((k) => (
                           <SelectItem key={k} value={k}>
                             {k}
                           </SelectItem>
                         ))}
+                        {roleSetKey && !roleSetKeys.includes(roleSetKey) ? (
+                          <SelectItem value={roleSetKey}>{roleSetKey} (draft)</SelectItem>
+                        ) : null}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Add parody source key</Label>
+                    <div className="flex gap-2">
+                      <Input value={newRoleSetKey} onChange={(event) => setNewRoleSetKey(event.target.value)} placeholder="e.g. New Franchise" />
+                      <Button size="sm" variant="secondary" onClick={handleAddRoleSetKey} disabled={!isEditorDataReady}>Add key</Button>
+                    </div>
                   </div>
                 </div>
 
@@ -3776,14 +4444,26 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     Franchise Character DB: <span className="font-medium text-foreground">{isEditorDataReady ? (characterDbIsChanged ? 'changed' : 'no changes') : 'loading'}</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportFranchiseCharacterCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportFranchiseCharacterCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
                     <Button size="sm" variant="secondary" onClick={handleAddCharacterRow}>
                       Add character
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleResetCharacterDb}>
+                      Reset view
                     </Button>
                     <Button size="sm" onClick={applyCharacterDbEdits} disabled={!isEditorDataReady}>
                       Apply changes
                     </Button>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  CSV replaces the character rows for the selected franchise key. Use <code>|</code> for traits; both age bounds must be provided together.
+                </p>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -3793,13 +4473,23 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
-                        {Object.keys(FRANCHISE_CHARACTER_DB).map((k) => (
+                        {characterDbKeys.map((k) => (
                           <SelectItem key={k} value={k}>
                             {k}
                           </SelectItem>
                         ))}
+                        {characterDbKey && !characterDbKeys.includes(characterDbKey) ? (
+                          <SelectItem value={characterDbKey}>{characterDbKey} (draft)</SelectItem>
+                        ) : null}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Add franchise key</Label>
+                    <div className="flex gap-2">
+                      <Input value={newCharacterDbKey} onChange={(event) => setNewCharacterDbKey(event.target.value)} placeholder="e.g. New Franchise" />
+                      <Button size="sm" variant="secondary" onClick={handleAddCharacterDbKey} disabled={!isEditorDataReady}>Add key</Button>
+                    </div>
                   </div>
                 </div>
 
@@ -3896,7 +4586,7 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  CSV list fields use <code>|</code> as a separator. Imports merge by talent ID and validate all rows before applying.
+                  CSV list fields use <code>|</code> as a separator. Demographics and actor/director skill ratings are included; imports merge by talent ID and validate all rows before applying.
                 </p>
 
                 <div className="flex items-center gap-2">
@@ -3961,10 +4651,19 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     Franchises: <span className="font-medium text-foreground">{changedFranchiseCount}</span> changed
                   </div>
                   <div className="flex gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportFranchiseCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportFranchiseCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
                     <Button size="sm" variant="outline" onClick={addFranchiseProfile} disabled={!isEditorDataReady}>Add franchise</Button>
                     <Button size="sm" onClick={applyFranchiseEdits} disabled={!isEditorDataReady}>Apply changes</Button>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  List fields use <code>|</code> as a separator. Imports merge by franchise ID and validate all rows before applying.
+                </p>
 
                 <div className="flex items-center gap-2">
                   <Input value={franchiseSearch} onChange={(e) => setFranchiseSearch(e.target.value)} placeholder="Search franchises..." />
@@ -4043,10 +4742,21 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                   <div className="text-sm text-muted-foreground">
                     Award shows & categories: <span className="font-medium text-foreground">{awardShowIsChanged ? 'selected show changed' : 'selected show unchanged'}</span>
                   </div>
-                  <Button size="sm" onClick={applyAwardShowEdits} disabled={!isEditorDataReady}>
-                    Apply changes
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportAwardShowCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportAwardShowCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
+                    <Button size="sm" onClick={applyAwardShowEdits} disabled={!isEditorDataReady}>
+                      Apply changes
+                    </Button>
+                  </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  CSV rows contain one category each. Import replaces matching show definitions by ID; list fields use <code>|</code>.
+                </p>
 
                 <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
                   <section className="space-y-2" aria-label="Award show database">
@@ -4333,6 +5043,12 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     <Button size="sm" variant="secondary" onClick={handleAddStudioProfile}>
                       Add studio
                     </Button>
+                    <Button size="sm" variant="secondary" onClick={handleImportStudioProfileCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportStudioProfileCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
                     <Button size="sm" onClick={applyStudioEdits} disabled={!isEditorDataReady}>
                       Apply changes
                     </Button>
@@ -4588,6 +5304,12 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     Media Templates: <span className="font-medium text-foreground">{isEditorDataReady ? changedMediaTemplateCount : 0}</span> changed
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportMediaTemplateCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportMediaTemplateCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
                     <Button size="sm" variant="secondary" onClick={handleResetMediaTemplatesView}>
                       Reset view
                     </Button>
@@ -4596,6 +5318,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     </Button>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  CSV rows use <code>type,key,order,text</code>; ordering is numeric. A blank order and text clears a template list.
+                </p>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                   <div className="space-y-1">
@@ -4774,6 +5499,12 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     Parody Names: <span className="font-medium text-foreground">{isEditorDataReady ? (parodyNamesIsChanged ? 'changed' : 'no changes') : 'loading'}</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleImportParodyNameCsvClick} disabled={!isEditorDataReady}>
+                      Import CSV
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={handleExportParodyNameCsv} disabled={!isEditorDataReady}>
+                      Export CSV
+                    </Button>
                     <Button size="sm" variant="secondary" onClick={handleResetParodyNames}>
                       Reset view
                     </Button>
@@ -4782,6 +5513,9 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                     </Button>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  CSV rows use <code>mapType,key,value</code>. Included mapping sets replace the selected source's mappings; blank key/value rows clear a set.
+                </p>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -4791,13 +5525,23 @@ export const ModsPanel: React.FC<ModsPanelProps> = ({ showDatabaseControls = tru
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
-                        {Object.keys(PARODY_CHARACTER_NAME_MAP).map((k) => (
+                        {parodyNameKeys.map((k) => (
                           <SelectItem key={k} value={k}>
                             {k}
                           </SelectItem>
                         ))}
+                        {parodyNamesKey && !parodyNameKeys.includes(parodyNamesKey) ? (
+                          <SelectItem value={parodyNamesKey}>{parodyNamesKey} (draft)</SelectItem>
+                        ) : null}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Add parody source key</Label>
+                    <div className="flex gap-2">
+                      <Input value={newParodyNamesKey} onChange={(event) => setNewParodyNamesKey(event.target.value)} placeholder="e.g. New Franchise" />
+                      <Button size="sm" variant="secondary" onClick={handleAddParodyNamesKey} disabled={!isEditorDataReady}>Add key</Button>
+                    </div>
                   </div>
                 </div>
 

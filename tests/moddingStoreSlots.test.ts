@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { StorageLike } from '@/utils/moddingStore';
-import { clearModBundle, loadModBundleSlot, saveModBundleToSlot, setActiveModSlot } from '@/utils/moddingStore';
+import {
+  clearModBundle,
+  getActiveModSlot,
+  getModSlotLabel,
+  listModSlots,
+  loadModBundleSlot,
+  saveModBundleToSlot,
+  setActiveModSlot,
+} from '@/utils/moddingStore';
 import type { ModBundle } from '@/types/modding';
 
 class MemoryStorage implements StorageLike {
@@ -59,6 +67,25 @@ describe('moddingStore slots (default read-only)', () => {
 
     expect(store.removeCalls.length).toBe(0);
     expect(store.getItem('studio-magnate-mod-bundle-v1')).toBeTypeOf('string');
+  });
+
+  it('provides the real-world mod as a separate pre-installed database', () => {
+    const store = new MemoryStorage();
+
+    expect(listModSlots(store)).toContain('real-world-film-industry');
+    expect(getModSlotLabel('real-world-film-industry')).toBe('Real-World Film Industry (Gift)');
+
+    const defaultBundle = loadModBundleSlot('default', store);
+    expect(defaultBundle).toEqual({ version: 1, mods: [], patches: [] });
+    expect(getActiveModSlot(store)).toBe('default');
+
+    const giftBundle = loadModBundleSlot('real-world-film-industry', store);
+    expect(giftBundle.mods.some((mod) => mod.id === 'real-world-film-industry' && mod.enabled)).toBe(true);
+    expect(giftBundle.patches.some((patch) => patch.entityType === 'talent')).toBe(true);
+
+    saveModBundleToSlot('existing-database', BUNDLE, store);
+    const existingBundle = loadModBundleSlot('existing-database', store);
+    expect(existingBundle).toEqual(BUNDLE);
   });
 
   it('sanitizes invalid mod bundle payloads on load', () => {

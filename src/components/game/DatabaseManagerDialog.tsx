@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import {
   deleteModSlot,
   getActiveModSlot,
+  getModSlotLabel,
   listModSlots,
   loadModBundleSlot,
   saveModBundleToSlot,
@@ -301,7 +302,7 @@ export function DatabaseManagerDialog(props: {
           <DialogHeader>
             <DialogTitle>Database Manager</DialogTitle>
             <DialogDescription>
-              Databases are TEW-style: each database has its own saves. Loading/importing will not auto-switch databases.
+              Databases are TEW-style: the Real-World Film Industry gift is a separate database with its own saves. Loading/importing will not auto-switch databases.
             </DialogDescription>
           </DialogHeader>
 
@@ -315,7 +316,7 @@ export function DatabaseManagerDialog(props: {
                 <SelectContent>
                   {allDbs.map((db) => (
                     <SelectItem key={db} value={db}>
-                      {db}
+                      {getModSlotLabel(db)}
                     </SelectItem>
                   ))}
                 </SelectContent>

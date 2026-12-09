@@ -3,8 +3,10 @@ import type { ModBundle } from '@/types/modding';
 import { getProviderProfile } from '@/data/ProviderDealsDatabase';
 import { RoleDatabase } from '@/data/RoleDatabase';
 import type { Franchise, GameState, TalentPerson } from '@/types/game';
+import { validateModBundle } from '@/game/modding/validation';
 import {
   applyPatchesByKey,
+  applyPatchesToRecord,
   createModPackage,
   getEnabledModsSorted,
   getModLoadDiagnostics,
@@ -254,5 +256,49 @@ describe('mod patch overlay (Option A)', () => {
     const mods = makeEmptyMods();
     const streamflix = getProviderProfile('streaming', 'streamflix', mods);
     expect(streamflix?.id).toBe('streamflix');
+  });
+
+  it('validates and applies custom franchise source keys', () => {
+    const mods: ModBundle = {
+      version: 1,
+      mods: [{ id: 'custom-sources', name: 'Custom Sources', version: '1.0.0', enabled: true }],
+      patches: [
+        {
+          id: 'roles',
+          modId: 'custom-sources',
+          entityType: 'franchiseRoleSet',
+          op: 'insert',
+          target: 'Custom Saga',
+          payload: [{ id: 'lead', name: 'The Lead', importance: 'lead', requiredType: 'actor' }],
+        },
+        {
+          id: 'characters',
+          modId: 'custom-sources',
+          entityType: 'franchiseCharacterDb',
+          op: 'insert',
+          target: 'Custom Saga',
+          payload: [{ character_id: 'lead', name: 'The Lead', role_template_id: 'lead', importance: 'lead' }],
+        },
+        {
+          id: 'names',
+          modId: 'custom-sources',
+          entityType: 'parodyCharacterNames',
+          op: 'insert',
+          target: 'Custom Saga',
+          payload: { byCharacterId: { lead: 'The Lead' } },
+        },
+      ],
+    };
+
+    expect(validateModBundle(mods).valid).toBe(true);
+    expect(applyPatchesToRecord({}, getPatchesForEntity(mods, 'franchiseRoleSet'))['Custom Saga']).toEqual([
+      { id: 'lead', name: 'The Lead', importance: 'lead', requiredType: 'actor' },
+    ]);
+    expect(applyPatchesToRecord({}, getPatchesForEntity(mods, 'franchiseCharacterDb'))['Custom Saga']).toEqual([
+      { character_id: 'lead', name: 'The Lead', role_template_id: 'lead', importance: 'lead' },
+    ]);
+    expect(applyPatchesToRecord({}, getPatchesForEntity(mods, 'parodyCharacterNames'))['Custom Saga']).toEqual({
+      byCharacterId: { lead: 'The Lead' },
+    });
   });
 });

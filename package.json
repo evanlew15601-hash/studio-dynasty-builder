@@ -21,6 +21,7 @@
     "test:e2e:ui": "playwright test --ui",
     "licenses:check": "node scripts/check-licenses.mjs",
     "licenses:generate": "node scripts/generate-third-party-notices.mjs",
+    "mod:generate-real-world": "node scripts/generate-real-world-film-mod.mjs",
     "sbom:generate": "node scripts/generate-sbom.mjs",
     "smoke:save-migrations": "node scripts/smoke-save-migrations.mjs",
     "artifacts:package": "node scripts/package-tauri-artifacts.mjs",

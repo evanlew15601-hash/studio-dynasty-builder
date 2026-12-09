@@ -1,5 +1,6 @@
-import type { Genre, TalentPerson } from '@/types/game';
+import type { ActingSkills, DirectingSkills, Genre, TalentPerson } from '@/types/game';
 import { parseCsv, toCsv } from '@/utils/csv';
+import { ACTING_SKILL_LABELS, DIRECTING_SKILL_LABELS } from '@/utils/talentSkills';
 
 export type TalentCsvProfile = Pick<
   TalentPerson,
@@ -7,9 +8,15 @@ export type TalentCsvProfile = Pick<
   | 'name'
   | 'type'
   | 'age'
+  | 'gender'
+  | 'race'
+  | 'nationality'
+  | 'sourceUrl'
   | 'experience'
   | 'reputation'
   | 'marketValue'
+  | 'actingSkills'
+  | 'directingSkills'
   | 'contractStatus'
   | 'genres'
   | 'specialties'
@@ -21,16 +28,26 @@ export type TalentCsvProfile = Pick<
   | 'biography'
 >;
 
-export type TalentCsvUpdate = Partial<TalentCsvProfile> & { id: string };
+export type TalentCsvUpdate = Omit<Partial<TalentCsvProfile>, 'actingSkills' | 'directingSkills'> & {
+  id: string;
+  actingSkills?: Partial<ActingSkills>;
+  directingSkills?: Partial<DirectingSkills>;
+};
 
-const headers: Array<keyof TalentCsvProfile> = [
+const headers = [
   'id',
   'name',
   'type',
   'age',
+  'gender',
+  'race',
+  'nationality',
+  'sourceUrl',
   'experience',
   'reputation',
   'marketValue',
+  ...ACTING_SKILL_LABELS.map(({ key }) => `actingSkills.${key}`),
+  ...DIRECTING_SKILL_LABELS.map(({ key }) => `directingSkills.${key}`),
   'contractStatus',
   'genres',
   'specialties',
@@ -42,6 +59,17 @@ const headers: Array<keyof TalentCsvProfile> = [
   'biography',
 ];
 
+const genderValues = new Set<NonNullable<TalentPerson['gender']>>(['Male', 'Female']);
+const raceValues = new Set<NonNullable<TalentPerson['race']>>([
+  'White',
+  'Black',
+  'Asian',
+  'Latino',
+  'Middle Eastern',
+  'Indigenous',
+  'Mixed',
+  'Other',
+]);
 const talentTypes = new Set<TalentPerson['type']>([
   'actor',
   'director',
@@ -95,7 +123,12 @@ export function serializeTalentCsv(profiles: TalentCsvProfile[]): string {
   const rows = profiles.map((profile) => {
     const row: Record<string, string> = {};
     for (const header of headers) {
-      const value = profile[header];
+      const [skillGroup, skillKey] = header.split('.');
+      const value = skillGroup === 'actingSkills'
+        ? profile.actingSkills?.[skillKey as keyof ActingSkills]
+        : skillGroup === 'directingSkills'
+          ? profile.directingSkills?.[skillKey as keyof DirectingSkills]
+          : profile[header as keyof TalentCsvProfile];
       row[header] = Array.isArray(value) ? value.join('|') : String(value ?? '');
     }
     return row;
@@ -144,6 +177,27 @@ export function parseTalentCsv(text: string): { updates: TalentCsvUpdate[]; erro
 
     if (row.name?.trim()) update.name = row.name.trim();
 
+    if (headerNames.has('gender')) {
+      const gender = row.gender?.trim();
+      if (!gender) update.gender = undefined;
+      else if (genderValues.has(gender as NonNullable<TalentPerson['gender']>)) {
+        update.gender = gender as NonNullable<TalentPerson['gender']>;
+      } else {
+        errors.push(`Row ${index + 2}: unsupported gender "${gender}"`);
+      }
+    }
+    if (headerNames.has('race')) {
+      const race = row.race?.trim();
+      if (!race) update.race = undefined;
+      else if (raceValues.has(race as NonNullable<TalentPerson['race']>)) {
+        update.race = race as NonNullable<TalentPerson['race']>;
+      } else {
+        errors.push(`Row ${index + 2}: unsupported race "${race}"`);
+      }
+    }
+    if (headerNames.has('nationality')) update.nationality = row.nationality || undefined;
+    if (headerNames.has('sourceurl')) update.sourceUrl = row.sourceurl || undefined;
+
     if (row.type?.trim()) {
       if (talentTypes.has(row.type.trim() as TalentPerson['type'])) {
         update.type = row.type.trim() as TalentPerson['type'];
@@ -172,6 +226,24 @@ export function parseTalentCsv(text: string): { updates: TalentCsvUpdate[]; erro
     if (marketValue !== undefined) update.marketValue = marketValue;
     if (fame !== undefined) update.fame = fame;
     if (careerStartYear !== undefined) update.careerStartYear = careerStartYear;
+    const actingSkills: Partial<ActingSkills> = {};
+    for (const { key } of ACTING_SKILL_LABELS) {
+      const field = `actingskills.${key}`.toLowerCase();
+      if (!headerNames.has(field)) continue;
+      const value = parseNumber(field, 0, 100);
+      if (value !== undefined) actingSkills[key] = value;
+    }
+    if (Object.keys(actingSkills).length) update.actingSkills = actingSkills;
+
+    const directingSkills: Partial<DirectingSkills> = {};
+    for (const { key } of DIRECTING_SKILL_LABELS) {
+      const field = `directingskills.${key}`.toLowerCase();
+      if (!headerNames.has(field)) continue;
+      const value = parseNumber(field, 0, 100);
+      if (value !== undefined) directingSkills[key] = value;
+    }
+    if (Object.keys(directingSkills).length) update.directingSkills = directingSkills;
+
     if (headerNames.has('fame') && !row.fame) update.fame = undefined;
     if (headerNames.has('careerstartyear') && !row.careerstartyear) update.careerStartYear = undefined;
 
